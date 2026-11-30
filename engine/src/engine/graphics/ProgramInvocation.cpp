@@ -65,7 +65,7 @@ void ProgramInvocation::bind_uniform_buffer(std::string_view name, Buffer& unifo
     bind_resource(location, ResourceBinding::create_uniform_buffer(uniform_buffer));
 }
 
-void ProgramInvocation::bind_sampled_texture(std::string_view name, Texture& texture, Sampler& sampler) {
+void ProgramInvocation::bind_sampled_texture(std::string_view name, const Texture& texture, const Sampler& sampler) {
     ShaderInterface& program_interface = program.get_interface();
     ShaderResourceLocation location = program_interface.get_resource_location(std::string(name));
     const ShaderResource& resource = program_interface.get_resource(location);
@@ -414,7 +414,7 @@ RenderingProgramInvocation::RenderingProgramInvocation(
 
 void RenderingProgramInvocation::bind_vertex_attribute(
     std::string_view name,
-    Buffer& buffer,
+    const Buffer& buffer,
     uint32_t offset,
     uint32_t stride,
     VertexInputRate rate,
@@ -444,7 +444,7 @@ void RenderingProgramInvocation::bind_vertex_attribute(
 }
 
 void RenderingProgramInvocation::bind_index_buffer(
-    Buffer& buffer,
+    const Buffer& buffer,
     IndexFormat format
 ) {
     // make sure the buffer is an index buffer

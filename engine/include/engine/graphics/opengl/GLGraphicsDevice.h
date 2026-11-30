@@ -127,9 +127,9 @@ public:
 
     // -- EXECUTION --
     // resource binding
-    void gl_bind_buffer(GLContext& context, uint32_t slot, GLBuffer& buf);
-    void gl_bind_sampler(GLContext& context, uint32_t slot, GLSampler& sampler);
-    void gl_bind_texture(GLContext& context, uint32_t slot, GLTexture& tex);
+    void gl_bind_buffer(GLContext& context, uint32_t slot, const GLBuffer& buf);
+    void gl_bind_sampler(GLContext& context, uint32_t slot, const GLSampler& sampler);
+    void gl_bind_texture(GLContext& context, uint32_t slot, const GLTexture& tex);
     void gl_bind_rendering_program(GLContext& context, GLRenderingProgram& program);
     void gl_bind_compute_program(GLContext& context, GLComputeProgram& program);
     void gl_bind_vertex_array(GLVertexArray& va);
@@ -259,10 +259,10 @@ private:
         GLint MAX_STORAGE_BUFFER_BINDINGS;
         GLint MAX_TEXTURE_BINDINGS;
 
-        std::vector<std::optional<GLBuffer*>> bound_uniform_buffers;
-        std::vector<std::optional<GLBuffer*>> bound_storage_buffers;
-        std::vector<std::optional<GLTexture*>> bound_textures;
-        std::vector<std::optional<GLSampler*>> bound_samplers;
+        std::vector<std::optional<const GLBuffer*>> bound_uniform_buffers;
+        std::vector<std::optional<const GLBuffer*>> bound_storage_buffers;
+        std::vector<std::optional<const GLTexture*>> bound_textures;
+        std::vector<std::optional<const GLSampler*>> bound_samplers;
 
         std::optional<GLRenderingProgram*> bound_rendering_program;
         std::optional<GLComputeProgram*> bound_compute_program;

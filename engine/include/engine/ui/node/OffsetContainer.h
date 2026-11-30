@@ -13,7 +13,7 @@ public:
     OffsetContainer(
         UIContext& context
     ) : UINode(context),
-        contents(UINode::emplace_child<Container>())
+        contents(UINode::emplace_child<Container>(context))
     {
         // establish defaults
         recompute_offsets();

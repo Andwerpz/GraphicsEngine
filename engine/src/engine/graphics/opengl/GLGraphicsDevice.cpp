@@ -765,7 +765,7 @@ void GLGraphicsDevice::gl_delete_framebuffer(GLFramebuffer& framebuffer) {
 
 
 // -- EXECUTION --
-void GLGraphicsDevice::gl_bind_buffer(GLContext& context, uint32_t slot, GLBuffer& buf) {
+void GLGraphicsDevice::gl_bind_buffer(GLContext& context, uint32_t slot, const GLBuffer& buf) {
     assert(&buf.device == this);
     gl_set_context(context);
     GLContextState& state = gl_get_context_state();
@@ -803,7 +803,7 @@ void GLGraphicsDevice::gl_bind_buffer(GLContext& context, uint32_t slot, GLBuffe
     glBindBufferBase(gl_target, slot, buf.get_handle());
 }
 
-void GLGraphicsDevice::gl_bind_texture(GLContext& context, uint32_t slot, GLTexture& tex) {
+void GLGraphicsDevice::gl_bind_texture(GLContext& context, uint32_t slot, const GLTexture& tex) {
     assert(&tex.device == this);
     gl_set_context(context);
     GLContextState& state = gl_get_context_state();
@@ -818,7 +818,7 @@ void GLGraphicsDevice::gl_bind_texture(GLContext& context, uint32_t slot, GLText
     glBindTextureUnit(slot, tex.get_handle());
 }
 
-void GLGraphicsDevice::gl_bind_sampler(GLContext& context, uint32_t slot, GLSampler& sampler) {
+void GLGraphicsDevice::gl_bind_sampler(GLContext& context, uint32_t slot, const GLSampler& sampler) {
     assert(&sampler.device == this);
     gl_set_context(context);
     GLContextState& state = gl_get_context_state();

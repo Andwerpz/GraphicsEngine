@@ -9,6 +9,8 @@
 #include "ScrollEvent.h"
 #include "KeyEvent.h"
 
+#include <engine/util/Signal.h>
+
 namespace engine::app {
 
 // an InputHandler manages user input callbacks for graphics windows 
@@ -24,10 +26,10 @@ struct CursorPositionEvent {
 
 class InputHandler {
     using Window = engine::graphics::Window;
-    using CursorPositionCallback_t = std::function<void(const CursorPositionEvent&)>;
-    using MouseButtonCallback_t = std::function<void(const MouseButtonEvent&)>;
-    using ScrollCallback_t = std::function<void(const ScrollEvent&)>;
-    using KeyCallback_t = std::function<void(const KeyEvent&)>;
+    using CursorPositionSignal_t = engine::util::Signal<const CursorPositionEvent&>;
+    using MouseButtonSignal_t = engine::util::Signal<const MouseButtonEvent&>;
+    using ScrollSignal_t = engine::util::Signal<const ScrollEvent&>;
+    using KeySignal_t = engine::util::Signal<const KeyEvent&>;
 
 public:
     InputHandler(TaskLoop& task_loop) : task_loop(task_loop) {}
@@ -39,23 +41,11 @@ public:
     // returns true if this handler is handling the given window
     bool contains(Window& window);
 
-    // register callbacks for input events received by this handler
-    void set_cursor_position_callback(
-        Window& window, 
-        CursorPositionCallback_t func
-    );
-    void set_mouse_button_callback(
-        Window& window, 
-        MouseButtonCallback_t func
-    );
-    void set_scroll_callback(
-        Window& window,
-        ScrollCallback_t func
-    );
-    void set_key_callback(
-        Window& window,
-        KeyCallback_t func
-    );
+    // get input signals
+    CursorPositionSignal_t& get_cursor_position_signal(Window& window);
+    MouseButtonSignal_t& get_mouse_button_signal(Window& window);
+    ScrollSignal_t& get_scroll_signal(Window& window);
+    KeySignal_t& get_key_signal(Window& window);
 
 private:
     bool installed_glfw_polling_task = false;
@@ -67,11 +57,11 @@ private:
     // list of windows being handled
     std::set<Window*> windows;
 
-    // mapping windows to callbacks
-    std::map<Window*, CursorPositionCallback_t> cursor_position_callbacks;
-    std::map<Window*, MouseButtonCallback_t> mouse_button_callbacks;
-    std::map<Window*, ScrollCallback_t> scroll_callbacks;
-    std::map<Window*, KeyCallback_t> key_callbacks;
+    // mapping windows to signals
+    std::map<Window*, CursorPositionSignal_t> cursor_position_signals;
+    std::map<Window*, MouseButtonSignal_t> mouse_button_signals;
+    std::map<Window*, ScrollSignal_t> scroll_signals;
+    std::map<Window*, KeySignal_t> key_signals;
 
     // allocated when installing GLFW callbacks 
     // GLFW allows you to specify one void* that you can access in the callback

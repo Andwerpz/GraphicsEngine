@@ -6,9 +6,12 @@
 #include <engine/app/input/InputHandler.h>
 #include <engine/app/input/KeyEvent.h>
 #include <engine/app/input/MouseButtonEvent.h>
+#include <engine/app/input/InputHandler.h>
 #include <engine/ui/UIRenderer.h>
 #include <engine/ui/UINode.h>
 #include <engine/ui/node/Container.h>
+
+#include <engine/util/Signal.h>
 
 namespace engine::ui {
 
@@ -16,7 +19,7 @@ namespace engine::ui {
 // directs mouse/keyboard/scroll inputs to relevant nodes in the graph
 // manages asset loading and reuse
 
-class UIContext {
+class UIContext : public engine::util::SignalHandler {
     using CursorPositionEvent = engine::app::CursorPositionEvent;
     using MouseButtonEvent = engine::app::MouseButtonEvent;
     using ScrollEvent = engine::app::ScrollEvent;
@@ -46,12 +49,11 @@ public:
     // useful for doing time-based animations
     double get_ui_time();
 
-    // external API to send user input to this UIContext
-    // the UIContext is responsible for routing these input events to the correct UINode
-    void on_cursor_position(const CursorPositionEvent&);
-    void on_mouse_button(const MouseButtonEvent&);
-    void on_scroll(const ScrollEvent&);
-    void on_key(const KeyEvent&);
+    // binds the provided input handler at the provided window as a source for user input
+    void bind_input_handler(
+        engine::app::InputHandler& input_handler,
+        engine::graphics::Window& window
+    );
 
     // get references to resources managed by the context
     Font& get_font(std::string_view addr, float size);
@@ -63,8 +65,18 @@ protected:
     // the context will destroy this node at the next safe moment to do so
     void destroy_node(UINode* node);
 
+    // UINodes should call this to notify the context that this node has become hidden
+    // the context will update the relevant input states where required
+    void hide_node(UINode* node);
+
 private:
     // -- INPUT HANDLING --
+    // internal API to route user input to UINodes managed by this context
+    void on_cursor_position(const CursorPositionEvent&);
+    void on_mouse_button(const MouseButtonEvent&);
+    void on_scroll(const ScrollEvent&);
+    void on_key(const KeyEvent&);
+
     // returns the chain of UINodes containing this position, excluding the root
     // pos is relative to the root element
     // parent node will always precede a child node
@@ -84,6 +96,12 @@ private:
     // if None is passed, no new captured/focused node is set
     void update_captured_node(std::optional<UINode*> node = std::nullopt);
     void update_focused_node(std::optional<UINode*> node = std::nullopt);
+
+    // drop input handling for this node and its subtree
+    // note that if this node doesn't become hidden / destroyed, 
+    //  then on the next time input is registered, this node can still receive input
+    // updates the hover chain and captured/focused node
+    void release_input(UINode* node);
 
     // UI renderer to submit draw commands to
     UIRenderer renderer;

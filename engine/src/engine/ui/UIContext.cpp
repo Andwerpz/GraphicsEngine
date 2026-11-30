@@ -32,28 +32,8 @@ void UIContext::update() {
         // when we are destroying the ones that currently want to be destroyed. 
         std::set<UINode*> batch = to_destroy;
         for(auto node : batch) {
-            // update hover chain
-            // if the node appears in the hover chain, remove it and everything after it 
-            auto it = std::find(hover_chain.begin(), hover_chain.end(), node);
-            std::vector<UINode*> new_chain(hover_chain.begin(), it);
-            update_hover_chain(new_chain);
-
-            // update captured/focused node
-            // if the deleted node subtree contains the captured/focused node, we need to reset them
-            auto in_subtree = [](UINode* node, UINode* subtree_root) -> bool {
-                while(true) {
-                    if(node == subtree_root) return true;
-                    if(!node->parent.has_value()) break;
-                    node = node->parent.value();
-                }
-                return false;
-            };
-            if(captured_node.has_value() && in_subtree(captured_node.value(), node)) {
-                update_captured_node();
-            }
-            if(focused_node.has_value() && in_subtree(focused_node.value(), node)) {
-                update_focused_node();
-            }
+            // drop input handling
+            release_input(node);
 
             // remove node from parent
             assert(node->parent.has_value());
@@ -97,6 +77,70 @@ double UIContext::get_ui_time() {
     auto current_time_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(current_time.time_since_epoch());
     std::chrono::nanoseconds delta_time = current_time_ns - construction_time_ns;
     return (double) delta_time.count() / 1e9;
+}
+
+void UIContext::bind_input_handler(
+    engine::app::InputHandler& input_handler,
+    engine::graphics::Window& window
+) {
+    bind(
+        input_handler.get_cursor_position_signal(window),
+        [&](const CursorPositionEvent& ev) { on_cursor_position(ev); }
+    );
+    bind(
+        input_handler.get_mouse_button_signal(window),
+        [&](const MouseButtonEvent& ev) { on_mouse_button(ev); }
+    );
+    bind(
+        input_handler.get_scroll_signal(window),
+        [&](const ScrollEvent& ev) { on_scroll(ev); }
+    );
+    bind(
+        input_handler.get_key_signal(window),
+        [&](const KeyEvent& ev) { on_key(ev); }
+    );
+}
+
+engine::asset::Font& UIContext::get_font(std::string_view addr, float size) {
+    font_key_t key = {std::string(addr), size};
+    if(!fonts.contains(key)) {
+        fonts.emplace(key, Font::load(addr, size));
+    }
+    return fonts.at(key);
+}
+
+void UIContext::destroy_node(UINode* node) {
+    // shouldn't be able to destroy the root
+    assert(node != &root);
+
+    // see if we're already destroying an ancestor of this node
+    {
+        UINode* ptr = node;
+        while(true) {
+            if(to_destroy.contains(ptr)) {
+                return;
+            }
+            if(!ptr->parent.has_value()) break;
+            ptr = ptr->parent.value();
+        }
+        assert(ptr == &root);
+    }
+
+    // see if there are children of this node we're destroying
+    std::erase_if(to_destroy, [node](const UINode* queued) {
+        while(queued->parent.has_value()) {
+            queued = queued->parent.value();
+            if(queued == node) return true;
+        }
+        return false;
+    });
+    
+    // add to set
+    to_destroy.insert(node);
+}
+
+void UIContext::hide_node(UINode* node) {
+    release_input(node);
 }
 
 void UIContext::on_cursor_position(const CursorPositionEvent& ev) {
@@ -193,44 +237,6 @@ void UIContext::on_key(const KeyEvent& ev) {
     }
 }
 
-engine::asset::Font& UIContext::get_font(std::string_view addr, float size) {
-    font_key_t key = {std::string(addr), size};
-    if(!fonts.contains(key)) {
-        fonts.emplace(key, Font::load(addr, size));
-    }
-    return fonts.at(key);
-}
-
-void UIContext::destroy_node(UINode* node) {
-    // shouldn't be able to destroy the root
-    assert(node != &root);
-
-    // see if we're already destroying an ancestor of this node
-    {
-        UINode* ptr = node;
-        while(true) {
-            if(to_destroy.contains(ptr)) {
-                return;
-            }
-            if(!ptr->parent.has_value()) break;
-            ptr = ptr->parent.value();
-        }
-        assert(ptr == &root);
-    }
-
-    // see if there are children of this node we're destroying
-    std::erase_if(to_destroy, [node](const UINode* queued) {
-        while(queued->parent.has_value()) {
-            queued = queued->parent.value();
-            if(queued == node) return true;
-        }
-        return false;
-    });
-    
-    // add to set
-    to_destroy.insert(node);
-}
-
 std::vector<UINode*> UIContext::hit_test(glm::vec2 pos) {
     std::vector<UINode*> res;
     UINode* node_ptr = &root;
@@ -314,4 +320,30 @@ void UIContext::update_focused_node(std::optional<UINode*> node) {
         node.value()->on_focus_gained();
     }
 }
+
+void UIContext::release_input(UINode* node) {
+    // update hover chain
+    // if the node appears in the hover chain, remove it and everything after it 
+    auto it = std::find(hover_chain.begin(), hover_chain.end(), node);
+    std::vector<UINode*> new_chain(hover_chain.begin(), it);
+    update_hover_chain(new_chain);
+
+    // update captured/focused node
+    // if the deleted node subtree contains the captured/focused node, we need to reset them
+    auto in_subtree = [](UINode* node, UINode* subtree_root) -> bool {
+        while(true) {
+            if(node == subtree_root) return true;
+            if(!node->parent.has_value()) break;
+            node = node->parent.value();
+        }
+        return false;
+    };
+    if(captured_node.has_value() && in_subtree(captured_node.value(), node)) {
+        update_captured_node();
+    }
+    if(focused_node.has_value() && in_subtree(focused_node.value(), node)) {
+        update_focused_node();
+    }
+}
+
 }

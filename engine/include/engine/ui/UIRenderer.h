@@ -49,11 +49,14 @@ public:
     );
     NON_COPYABLE_NON_MOVABLE(UIRenderer);
 
-    // draws an axis aligned rectangle with the given image as the texture
+    // draws a rect textured by the image.
+    // uploads the image once. quarter_turns is forwarded to Renderer2D::draw_rect.
     void draw_image_rect(
-        Rect2 rect, 
-        Image& image, 
-        Rect2 uv_rect = {{0, 0}, {1, 1}}
+        Rect2 rect,
+        Image& image,
+        Rect2 uv_rect = {{0, 0}, {1, 1}},
+        glm::vec4 color = {1.0f, 1.0f, 1.0f, 1.0f},
+        int quarter_turns = 0
     );
 
     // draws a line starting from start and ending at end
@@ -64,9 +67,9 @@ public:
     void draw_line(glm::vec2 start, glm::vec2 end, float width, glm::vec4 color);
 
     // draws 4 axis-aligned lines outlining the given rect
-    // the outline is drawn on the interior of the given rect
-    // positive inset draws the outline rect smaller within the given rect
-    void draw_rect_outline(Rect2 rect, glm::vec4 color, float inset = 0.0f);
+    // by default, the outline is drawn one pixel outside the given rect
+    // positive inset moves the outline inwards within the given rect
+    void draw_rect_outline(Rect2 rect, glm::vec4 color, float inset = -1.0f);
 
     // draws the given text
     // start gives the initial position of the baseline pointer 

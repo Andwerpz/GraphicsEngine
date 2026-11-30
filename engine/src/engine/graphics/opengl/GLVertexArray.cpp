@@ -21,7 +21,7 @@ GLVertexArray::~GLVertexArray() {
 
 void GLVertexArray::gl_bind_vertex_buffer(
     GLuint slot,
-    GLBuffer& buffer,
+    const GLBuffer& buffer,
     GLintptr offset,
     GLsizei stride,
     VertexInputRate rate
@@ -113,7 +113,7 @@ void GLVertexArray::gl_bind_vertex_attribute(
 }
 
 void GLVertexArray::gl_bind_index_buffer(
-    GLBuffer& buffer,
+    const GLBuffer& buffer,
     IndexFormat format
 ) { 
     assert(!index_format.has_value());

@@ -1,6 +1,7 @@
 #pragma once
 #include <functional>
 #include <engine/ui/node/Container.h>
+#include <engine/util/Signal.h>
 
 namespace engine::ui {
 
@@ -13,14 +14,14 @@ public:
         UIContext& context
     ) : Container(context) {}
 
-    void set_on_drag_begin(std::function<void()> _on_drag_begin) {
-        on_drag_begin = _on_drag_begin;
+    engine::util::Signal<>& get_drag_begin_signal() {
+        return drag_begin_signal;
     }
-    void set_on_drag_end(std::function<void()> _on_drag_end) {
-        on_drag_end = _on_drag_end;
+    engine::util::Signal<>& get_drag_end_signal() {
+        return drag_end_signal;
     }
-    void set_on_move(std::function<void(glm::vec2)> _on_move) {
-        on_move = _on_move;
+    engine::util::Signal<glm::vec2>& get_move_signal() {
+        return move_signal;
     }
 
 private:
@@ -28,7 +29,7 @@ private:
         if(is_dragging) {
             glm::vec2 cur_mouse = get_absolute_mouse_pos();
             glm::vec2 diff = cur_mouse - drag_start_mouse;
-            if(on_move) on_move(diff);
+            move_signal.invoke(diff);
         }
     }
 
@@ -37,14 +38,14 @@ private:
         if(ev.button == MouseButton::Button1 && ev.action == MouseButtonAction::Press) {
             is_dragging = true;
             drag_start_mouse = get_absolute_mouse_pos();
-            if(on_drag_begin) on_drag_begin();
+            drag_begin_signal.invoke();
             return true;
         }
 
         // MB1 up will end a window drag
         if(ev.button == MouseButton::Button1 && ev.action == MouseButtonAction::Release) {
             is_dragging = false;
-            if(on_drag_end) on_drag_end();
+            drag_end_signal.invoke();
             return true;
         }
 
@@ -52,15 +53,15 @@ private:
         return true;
     }
 
-    // called when a drag is started
-    std::function<void()> on_drag_begin;
+    // invoked when a drag is started
+    engine::util::Signal<> drag_begin_signal;
 
-    // called when a drag is ended
-    std::function<void()> on_drag_end;
+    // invoked when a drag is ended
+    engine::util::Signal<> drag_end_signal;
 
-    // called when the cursor moves during a drag
+    // invoked when the cursor moves during a drag
     // passes in the total delta since the start of the drag
-    std::function<void(glm::vec2)> on_move;
+    engine::util::Signal<glm::vec2> move_signal;
 
     // if true, the window will adjust its position to be the same relative to the mouse
     bool is_dragging = false;

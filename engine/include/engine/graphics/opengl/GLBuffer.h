@@ -15,7 +15,7 @@ public:
     GLBuffer(GLBuffer&&);
     ~GLBuffer() override;
 
-    GLuint get_handle() {
+    GLuint get_handle() const {
         return handle;
     }
 

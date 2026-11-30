@@ -2,6 +2,7 @@
 #include <engine/app/Application.h>
 #include <engine/app/TaskLoop.h>
 #include <engine/app/input/InputHandler.h>
+#include <engine/util/Signal.h>
 
 #include "utils.h"
 
@@ -67,8 +68,10 @@ inline void test_application() {
     engine::app::Application application;
     auto& input_handler = application.get_input_handler();
     input_handler.add_window(*window);
-    input_handler.set_cursor_position_callback(
-        *window, 
+
+    auto input_signal_handler = engine::util::SignalHandler();
+    input_signal_handler.bind(
+        input_handler.get_cursor_position_signal(*window),
         [&](const engine::app::CursorPositionEvent& ev) -> void {
             if(mouse_pressed) {
                 float xdiff = ev.pos.x - mouse_xpos;
@@ -81,16 +84,16 @@ inline void test_application() {
             mouse_ypos = ev.pos.y;
         }
     );
-    input_handler.set_mouse_button_callback(
-        *window,
+    input_signal_handler.bind(
+        input_handler.get_mouse_button_signal(*window),
         [&](const engine::app::MouseButtonEvent& ev) -> void {
             if(ev.button == engine::app::MouseButton::Button1) {
                 mouse_pressed = ev.action == engine::app::MouseButtonAction::Press;
             }
         }
     );
-    input_handler.set_key_callback(
-        *window,
+    input_signal_handler.bind(
+        input_handler.get_key_signal(*window),
         [&](const engine::app::KeyEvent& ev) -> void {
             std::cout << "Key event" << std::endl;
         }

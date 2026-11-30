@@ -13,6 +13,9 @@ public:
 
     // make adding children public
     using UINode::emplace_child;
+
+    // allow others to change clip behaviour
+    using UINode::set_should_clip;
 };
 
 }

@@ -11,6 +11,7 @@
 #include <engine/app/input/KeyEvent.h>
 #include <engine/app/input/MouseButtonEvent.h>
 #include <engine/ui/UIRenderer.h>
+#include <engine/util/macro.h>
 
 // TODO make these UI primitives
 // - ToggleButton
@@ -30,13 +31,10 @@ class UINode {
     friend class UIContext;
 
 public:
-    ~UINode() = default;
+    virtual ~UINode() = default;
 
     // non-copyable, non-moveable so that addresses of nodes stay constant
-    UINode(const UINode&) = delete;
-    UINode& operator=(const UINode&) = delete;
-    UINode(UINode&&) = delete;
-    UINode& operator=(UINode&&) = delete;
+    NON_COPYABLE_NON_MOVABLE(UINode);
 
     // returns the owning UIContext
     UIContext& get_context() { return context; }
@@ -56,6 +54,11 @@ public:
     void set_fixed_dim(glm::vec2 dim);
     void set_margin_min(glm::vec2 margin_min);
     void set_margin_max(glm::vec2 margin_max);
+
+    // hide / unhide
+    // should also notify the owning context when transitioning from not hidden to hidden
+    void set_hidden(bool hidden);
+    bool is_hidden() const { return hidden; }
 
 protected:
     using Rect2 = engine::math::Rect2;
@@ -82,6 +85,9 @@ protected:
     // returns the position of the mouse relative to the root position
     glm::vec2 get_absolute_mouse_pos();
 
+    // returns the position of the mouse relative to this node's position
+    glm::vec2 get_mouse_pos();
+
     virtual void update_impl(float dt) {}
 
     // this gets called before all the children get rendered
@@ -93,7 +99,8 @@ protected:
     // constructs the child, adds it to the node, and returns a reference to it
     template<typename T, typename... Args>
     T& emplace_child(Args&&... args) {
-        auto child = std::make_unique<T>(context, std::forward<Args>(args)...);
+        static_assert(std::is_base_of_v<UINode, T>);
+        auto child = std::make_unique<T>(std::forward<Args>(args)...);
         T& ref = *child;
         add_child(std::move(child));
         return ref;
@@ -155,6 +162,13 @@ protected:
 
     // tells the context to destroy this node
     void destroy();
+
+    // if this node is focused this drops focus, otherwise does nothing
+    void drop_focus();
+
+    // makes this node the focused node
+    // if there was another node that was focused, it becomes unfocused
+    void take_focus();
 
     // repeatedly resolves bounds and dispatches bound events in this subtree until nothing changes
     void resolve_layout();
@@ -228,6 +242,10 @@ private:
     // whether or not keyboard input is directed towards this UINode
     // set on_focus_gained(), unset on_focus_lost()
     bool focused = false;
+
+    // if true, then it should be as if the subtree rooted at this node does not exist
+    // specifically the subtree should not be rendered and should not be considered for user input
+    bool hidden = false;
 
     // represents a rectangle in normalized parent coordinates, 
     //   so (0, 0) is the parent origin, (1, 1) is the parent bottom right corner

@@ -13,19 +13,20 @@ class TextButton : public Button {
 public:
     TextButton(
         UIContext& context,
-        std::function<void()> callback,
         std::string text,
-        std::string_view font_addr = "engine://fonts/consolas.ttf",
+        std::string_view font_addr = "engine://res/fonts/consolas.ttf",
         float font_size = 12.0f
     ) : Button(context),
-        label(emplace_child<Label>(text, font_addr, font_size)),
-        color(*this)
+        label(emplace_child<Label>(context, text, font_addr, font_size)),
+        color(NodeStateColor::create_default(*this))
     {
-        set_callback(callback);
-
         label.set_anchor(glm::vec2(0), glm::vec2(1));
         label.do_vertical_centering(true);
         label.do_horizontal_centering(true);
+    }
+
+    void set_text(std::string text) {
+        label.set_text(text);
     }
 
 private:

@@ -42,7 +42,7 @@ private:
     bool draw_background = false;
 
     glm::vec4 outline_color = {0, 0, 0, 0};
-    float outline_inset = 0.0f;
+    float outline_inset = -1.0f;
     bool draw_outline = false;
 };
 

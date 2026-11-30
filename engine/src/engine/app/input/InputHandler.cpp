@@ -31,6 +31,13 @@ void InputHandler::add_window(Window& window) {
     if(contains(window)) return;
     windows.insert(&window);
 
+    // create signals for this window
+    cursor_position_signals.try_emplace(&window);
+    mouse_button_signals.try_emplace(&window);
+    scroll_signals.try_emplace(&window);
+    key_signals.try_emplace(&window);
+
+    // create hooks in the actual window to drive signals
     if(dynamic_cast<engine::graphics::opengl::GLWindow*>(&window) != nullptr) {
         // GLFW window
         auto& gl_window = dynamic_cast<engine::graphics::opengl::GLWindow&>(window);
@@ -52,11 +59,11 @@ void InputHandler::add_window(Window& window) {
                 assert(context != nullptr);
                 InputHandler* handler = context->handler;
                 Window* window = context->window;
-                if(handler->cursor_position_callbacks.contains(window)) {
-                    auto func = handler->cursor_position_callbacks.at(window);
+                if(handler->cursor_position_signals.contains(window)) {
+                    auto& signal = handler->cursor_position_signals.at(window);
                     CursorPositionEvent ev;
                     ev.pos = {xpos, ypos};
-                    func(ev);
+                    signal.invoke(ev);
                 }
             }
         );
@@ -67,10 +74,10 @@ void InputHandler::add_window(Window& window) {
                 assert(context != nullptr);
                 InputHandler* handler = context->handler;
                 Window* window = context->window;
-                if(handler->mouse_button_callbacks.contains(window)) {
-                    auto func = handler->mouse_button_callbacks.at(window);
+                if(handler->mouse_button_signals.contains(window)) {
+                    auto& signal = handler->mouse_button_signals.at(window);
                     MouseButtonEvent ev = MouseButtonEvent::translate_glfw_mouse_button_event(button, action, mods);
-                    func(ev);
+                    signal.invoke(ev);
                 }
             }
         );
@@ -81,10 +88,10 @@ void InputHandler::add_window(Window& window) {
                 assert(context != nullptr);
                 InputHandler* handler = context->handler;
                 Window* window = context->window;
-                if(handler->scroll_callbacks.contains(window)) {
-                    auto func = handler->scroll_callbacks.at(window);
+                if(handler->scroll_signals.contains(window)) {
+                    auto& signal = handler->scroll_signals.at(window);
                     ScrollEvent ev = ScrollEvent::translate_glfw_scroll_event(xoffset, yoffset, get_glfw_mods(glfw_window));
-                    func(ev);
+                    signal.invoke(ev);
                 }
             }
         );
@@ -95,10 +102,10 @@ void InputHandler::add_window(Window& window) {
                 assert(context != nullptr);
                 InputHandler* handler = context->handler;
                 Window* window = context->window;
-                if(handler->key_callbacks.contains(window)) {
-                    auto func = handler->key_callbacks.at(window);
+                if(handler->key_signals.contains(window)) {
+                    auto& signal = handler->key_signals.at(window);
                     KeyEvent ev = KeyEvent::translate_glfw_key_event(key, scancode, action, mods);
-                    func(ev);
+                    signal.invoke(ev);
                 }
             }
         );
@@ -118,56 +125,32 @@ bool InputHandler::contains(Window& window) {
     return false;
 }
 
-void InputHandler::set_cursor_position_callback(
-    Window& window, 
-    CursorPositionCallback_t func
-) {
-    // make sure we're managing this window
-    if(!contains(window)) {
-        engine::util::throw_error("input handler needs to manage window before adding callback");
+InputHandler::CursorPositionSignal_t& InputHandler::get_cursor_position_signal(Window& window) {
+    if(!windows.contains(&window)) {
+        engine::util::throw_error("Trying to get signal of window not managed by InputHandler");
     }
-    
-    // add callback
-    cursor_position_callbacks.insert({&window, func});
+    return cursor_position_signals.at(&window);
 }
 
-void InputHandler::set_mouse_button_callback(
-    Window& window, 
-    MouseButtonCallback_t func
-) {
-    // make sure we're managing this window
-    if(!contains(window)) {
-        engine::util::throw_error("input handler needs to manage window before adding callback");
+InputHandler::MouseButtonSignal_t& InputHandler::get_mouse_button_signal(Window& window) {
+    if(!windows.contains(&window)) {
+        engine::util::throw_error("Trying to get signal of window not managed by InputHandler");
     }
-
-    // add callback
-    mouse_button_callbacks.insert({&window, func});
+    return mouse_button_signals.at(&window);
 }
 
-void InputHandler::set_scroll_callback(
-    Window& window,
-    ScrollCallback_t func
-) {
-    // make sure we're managing this window
-    if(!contains(window)) {
-        engine::util::throw_error("input handler needs to manage window before adding callback");
+InputHandler::ScrollSignal_t& InputHandler::get_scroll_signal(Window& window) {
+    if(!windows.contains(&window)) {
+        engine::util::throw_error("Trying to get signal of window not managed by InputHandler");
     }
-
-    // add callback
-    scroll_callbacks.insert({&window, func});
+    return scroll_signals.at(&window);
 }
 
-void InputHandler::set_key_callback(
-    Window& window,
-    KeyCallback_t func
-) {
-    // make sure we're managing this window
-    if(!contains(window)) {
-        engine::util::throw_error("input handler needs to manage window before adding callback");
+InputHandler::KeySignal_t& InputHandler::get_key_signal(Window& window) {
+    if(!windows.contains(&window)) {
+        engine::util::throw_error("Trying to get signal of window not managed by InputHandler");
     }
-
-    // add callback
-    key_callbacks.insert({&window, func});
+    return key_signals.at(&window);
 }
 
 void InputHandler::install_glfw_polling_task() {

@@ -59,6 +59,8 @@ class RenderTargetView;
 
 class RenderTarget {
 public:
+    virtual ~RenderTarget() = default;
+
     using Bounds = engine::math::Rect<2, int>;
 
     // dimensions and offset of the viewport
@@ -81,7 +83,7 @@ public:
     // after doing this, you shouldn't be able to mutate resources attached to this render target
     void validate();
 
-    bool is_validated() {
+    bool is_validated() const {
         return validated;
     }
 
@@ -102,6 +104,8 @@ protected:
 
 class TextureRenderTarget : public RenderTarget {
 public:
+    ~TextureRenderTarget() override = default;
+
     uint32_t get_width() override {
         return width;
     }
@@ -145,6 +149,8 @@ protected:
 
 class WindowRenderTarget : public RenderTarget {
 public:
+    ~WindowRenderTarget() override = default;
+
     uint32_t get_width() override {
         return window.get_width();
     }
@@ -165,6 +171,8 @@ protected:
 
 class RenderTargetView : public RenderTarget {
 public:
+    ~RenderTargetView() override = default;
+
     uint32_t get_width() override {
         return bounds.dim.x < 0 ? 0 : bounds.dim.x;
     }

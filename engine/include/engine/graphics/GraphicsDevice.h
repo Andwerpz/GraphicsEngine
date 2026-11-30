@@ -40,6 +40,7 @@ public:
 
     // make GraphicsDevice non-moveable to let it have a stable address once allocated
     NON_COPYABLE_NON_MOVABLE(GraphicsDevice);
+    virtual ~GraphicsDevice() = default;
 
     // -- RESOURCES --
     virtual std::unique_ptr<Buffer> create_buffer(

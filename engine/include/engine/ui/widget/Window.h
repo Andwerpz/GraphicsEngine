@@ -5,12 +5,13 @@
 #include <engine/ui/node/DragHandle.h>
 #include <engine/ui/node/Button.h>
 #include <engine/ui/node/EdgeHandle.h>
+#include <engine/util/Signal.h>
 
 namespace engine::ui {
 
 // a Window is a UINode that is meant primarily to display its children 
 
-class Window : public UINode {
+class Window : public UINode, public engine::util::SignalHandler {
     static constexpr glm::vec4 BACKGROUND_COLOR = {0.1, 0.1, 0.1, 1.0};
     static constexpr glm::vec4 HEADER_COLOR = {0.15, 0.15, 0.15, 1.0};
     static constexpr glm::vec4 OUTLINE_COLOR = {0.2, 0.2, 0.2, 1.0};
@@ -40,10 +41,6 @@ public:
 
     void do_background_blur(bool val) {
         background_blur = val;
-    }
-
-    void set_blur_sigma(uint32_t sigma) {
-        blur_sigma = sigma;
     }
 
 private:

@@ -52,10 +52,12 @@ int main() {
     // testing windows
     {
         auto& ui_window1 = context_root.emplace_child<engine::ui::Window>(
+            ui_context,
             "sigma 16 + really long title that should really get clipped but maybe isn't getting clipped",
             glm::vec2 {55, 220}, glm::vec2 {300, 300}
         );
         auto& ui_window2 = context_root.emplace_child<engine::ui::Window>(
+            ui_context,
             "sigma 24 + really long title that should not get clipped when this window stretches out sufficiently large. How is your day going by the way, mine is going fine, got some chipotle and stuff and was thinking about eating it soon",
             glm::vec2 {55, 220}, glm::vec2 {300, 300}
         );
@@ -64,35 +66,40 @@ int main() {
         ui_window1.set_blur_sigma(16);
         ui_window2.set_blur_sigma(24);
 
-        auto& scroll_container = ui_window1.emplace_child<engine::ui::ScrollContainer>();
+        auto& scroll_container = ui_window1.emplace_child<engine::ui::ScrollContainer>(ui_context);
         scroll_container.set_anchor(glm::vec2(0), glm::vec2(1));
         scroll_container.set_content_dim(glm::vec2(400));
         scroll_container.do_vertical_scrolling(true);
         // scroll_container.do_horizontal_scrolling(true);
 
-        // auto& background_rect = scroll_container.emplace_child<engine::ui::Rect>();
+        // auto& background_rect = scroll_container.emplace_child<engine::ui::Rect>(ui_context);
         // background_rect.set_anchor(glm::vec2(0), glm::vec2(1));
         // background_rect.set_outline_color(glm::vec4(1));
         // background_rect.set_outline_inset(1);
         // background_rect.do_draw_outline(true);
 
         auto& label = scroll_container.emplace_child<engine::ui::Label>(
+            ui_context,
             "abcdefgh",
             "res/font/consolas.ttf", 32.0
         );
         label.set_offset({5, 5});
         label.set_fixed_dim({200, 50});
         auto& text_button = scroll_container.emplace_child<engine::ui::TextButton>(
-            [&]() -> void {
-                std::cout << "text button clicked" << std::endl;
-            },
+            ui_context,
             "text button",
             "res/font/consolas.ttf", 24.0
+        );
+        new engine::util::SignalHandler(
+            text_button.get_click_signal(),
+            [&]() -> void {
+                std::cout << "text button clicked" << std::endl;
+            }
         );
         text_button.set_offset({5, 60});
         text_button.set_fixed_dim({200, 50});
 
-        auto& text_field = scroll_container.emplace_child<engine::ui::TextField>();
+        auto& text_field = scroll_container.emplace_child<engine::ui::TextField>(ui_context);
         text_field.set_offset({5, 115});
         text_field.set_fixed_dim({200, 20});
         text_field.set_input_changed_callback(

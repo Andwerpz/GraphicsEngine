@@ -16,16 +16,6 @@ Label::Label(
     text_width = font.measure_text_width(text);
 }
 
-Label::Label(
-    UIContext& context,
-    std::string text
-) : UINode(context),
-    text(text),
-    font(context.get_font("engine://res/fonts/consolas.ttf", 12.0))
-{
-    text_width = font.measure_text_width(text);
-}
-
 void Label::update_impl(float dt) {
     // do nothing
 }

@@ -155,16 +155,16 @@ void Renderer2D::draw_quad(glm::mat4 model, glm::vec4 color) {
     push_quad(model, Rect2 {{0, 0}, {1, 1}}, color, Material {nullptr});
 }
 
-void Renderer2D::draw_quad(glm::mat4 model, Texture& texture, glm::vec4 color, Rect2 uv) {
+void Renderer2D::draw_quad(glm::mat4 model, const Texture& texture, glm::vec4 color, Rect2 uv) {
     push_quad(model, uv, color, Material {&texture});
 }
 
-void Renderer2D::draw_rect(Rect2 rect, glm::vec4 color) {
-    push_rect(rect, Rect2 {{0, 0}, {1, 1}}, color, Material {nullptr});
+void Renderer2D::draw_rect(Rect2 rect, glm::vec4 color, int quarter_turns) {
+    push_rect(rect, Rect2 {{0, 0}, {1, 1}}, color, Material {nullptr}, quarter_turns);
 }
 
-void Renderer2D::draw_rect(Rect2 rect, Texture& texture, glm::vec4 color, Rect2 uv) {
-    push_rect(rect, uv, color, Material {&texture});
+void Renderer2D::draw_rect(Rect2 rect, const Texture& texture, glm::vec4 color, Rect2 uv, int quarter_turns) {
+    push_rect(rect, uv, color, Material {&texture}, quarter_turns);
 }
 
 void Renderer2D::draw_custom_pass(CustomPass pass) {
@@ -226,7 +226,7 @@ void Renderer2D::render() {
             clip_height = static_cast<uint32_t>(std::max(0.0f, glm::round(rect.dim.y)));
         }
         else if(const DrawQuadBatch* cmd = std::get_if<DrawQuadBatch>(&_cmd)) {
-            Texture& texture = cmd->material.texture ? *cmd->material.texture : *default_texture;
+            const Texture& texture = cmd->material.texture ? *cmd->material.texture : *default_texture;
             quad_drawer->bind_sampled_texture("albedo", texture, *default_sampler);
             quad_drawer->set_clip_rect(clip_min_x, clip_min_y, clip_width, clip_height);
 
@@ -314,7 +314,10 @@ void Renderer2D::push_quad(glm::mat4 model, Rect2 uv, glm::vec4 color, Material 
     );
 }
 
-void Renderer2D::push_rect(Rect2 rect, Rect2 uv, glm::vec4 color, Material material) {
+void Renderer2D::push_rect(Rect2 rect, Rect2 uv, glm::vec4 color, Material material, int quarter_turns) {
+    // adjust rect origin
+    rect.pos += get_origin();
+
     // snap to pixel
     // a pixel is drawn over if their center is within the rect
     float x0 = std::ceil(rect.pos.x - 0.5f);
@@ -327,12 +330,49 @@ void Renderer2D::push_rect(Rect2 rect, Rect2 uv, glm::vec4 color, Material mater
         return;
     }
 
-    glm::mat4 model(1.0f);
-    model[0][0] = x1 - x0;
-    model[1][1] = y1 - y0;
-    model[3][0] = x0;
-    model[3][1] = y0;
-    push_quad(model, uv, color, material);
+    // premultiply alpha
+    color = glm::vec4(glm::vec3(color) * color.a, color.a);
+
+    // create model matrix
+    float w = x1 - x0;
+    float h = y1 - y0;
+    int turn = ((quarter_turns % 4) + 4) % 4;
+    glm::mat4 model(0.0f);
+    model[2][2] = 1.0f;
+    model[3][3] = 1.0f;
+    if(turn == 0) {
+        model[0][0] = w;
+        model[1][1] = h;
+        model[3][0] = x0;
+        model[3][1] = y0;
+    }
+    else if(turn == 1) {
+        model[0][1] = -w;
+        model[1][0] = h;
+        model[3][0] = x0 + (w - h) * 0.5f;
+        model[3][1] = y0 + (w + h) * 0.5f;
+    }
+    else if(turn == 2) {
+        model[0][0] = -w;
+        model[1][1] = -h;
+        model[3][0] = x0 + w;
+        model[3][1] = y0 + h;
+    }
+    else {
+        model[0][1] = w;
+        model[1][0] = -h;
+        model[3][0] = x0 + (h + w) * 0.5f;
+        model[3][1] = y0 + (h - w) * 0.5f;
+    }
+
+    emit_quad(
+        QuadInstance {
+            .model = model,
+            .uv = uv,
+            .color = color
+        },
+        material
+    );
 }
 
 }

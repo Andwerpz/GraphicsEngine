@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include <engine/util/error.h>
 #include <engine/graphics/GraphicsDevice.h>
 #include <engine/graphics/Texture.h>
 #include <engine/graphics/RenderTarget.h>
@@ -7,58 +8,34 @@
 
 namespace engine::ui {
 
-// a Viewport should provide a surface to do arbitrary rendering on
-// this surface should be then rendered as part of the UI
-
+// a Viewport is just responsible for blitting the given texture to the screen
 class Viewport : public UINode {
-    using GraphicsDevice = engine::graphics::GraphicsDevice;
     using Texture = engine::graphics::Texture;
-    using RenderTarget = engine::graphics::RenderTarget;
-    using TextureRenderTarget = engine::graphics::TextureRenderTarget;
+    using TextureDimension = engine::graphics::TextureDimension;
 
 public:
     Viewport(
         UIContext& context,
-        GraphicsDevice& device,
-        glm::vec2 dim
+        const Texture& texture
     ) : UINode(context),
-        device(device)
+        texture(texture)
     {
-        set_fixed_dim(dim);
-
-        // initialize render target
-        using TextureDimension = engine::graphics::TextureDimension;
-        using TextureFormat = engine::graphics::TextureFormat;
-        uint32_t width = std::max((uint32_t) 1, (uint32_t) dim.x);
-        uint32_t height = std::max((uint32_t) 1, (uint32_t) dim.y);
-        render_texture = device.create_texture(
-            TextureDimension::D2,
-            TextureFormat::RGBA32F,
-            width, height,
-            1, 1
-        );
-        render_target = device.create_render_target(width, height);
-        render_target->bind_texture(0, *render_texture);
-        render_target->bind_depth_buffer();
-        render_target->validate();
+        if(texture.get_dimension() != engine::graphics::TextureDimension::D2) {
+            engine::util::throw_error("Viewport currently only supports 2D textures");
+        }
+        set_fixed_dim(glm::vec2(texture.get_width(), texture.get_height()));
     }
 
-    Texture& get_render_texture() {
-        return *render_texture;
-    }
-    
-    RenderTarget& get_render_target() {
-        return *render_target;
+    const Texture& get_texture() const {
+        return texture;
     }
 
 private:
     void render_content(UIRenderer& renderer) override {
-        renderer.draw_rect({{0, 0}, get_dim()}, *render_texture);
+        renderer.draw_rect({{0, 0}, get_dim()}, texture);
     }
 
-    GraphicsDevice& device;
-    std::unique_ptr<Texture> render_texture;
-    std::unique_ptr<TextureRenderTarget> render_target;
+    const Texture& texture;
 };
 
 }

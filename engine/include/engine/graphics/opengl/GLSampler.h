@@ -19,7 +19,7 @@ public:
     GLSampler(GLSampler&&);
     ~GLSampler();
 
-    GLuint get_handle() {
+    GLuint get_handle() const {
         return handle;
     }
 

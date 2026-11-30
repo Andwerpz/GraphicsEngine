@@ -47,8 +47,8 @@ void GLRenderingProgramInvocation::draw_impl(
             uint32_t location, 
             const VertexAttribute& attribute
         ) {
-            assert(dynamic_cast<GLBuffer*>(attribute.buffer) != nullptr);
-            GLBuffer& gl_buffer = dynamic_cast<GLBuffer&>(*attribute.buffer);
+            assert(dynamic_cast<const GLBuffer*>(attribute.buffer) != nullptr);
+            const GLBuffer& gl_buffer = dynamic_cast<const GLBuffer&>(*attribute.buffer);
             VertexFormat format = attribute.format;
 
             // sanity check that the OpenGL format we're using takes up the same amount of locations
@@ -101,8 +101,8 @@ void GLRenderingProgramInvocation::draw_impl(
             GLVertexArray& gl_vertex_array, 
             const IndexBufferBinding& index_buffer
         ) {
-            assert(dynamic_cast<GLBuffer*>(index_buffer.buffer) != nullptr);
-            GLBuffer& gl_buffer = dynamic_cast<GLBuffer&>(*index_buffer.buffer);
+            assert(dynamic_cast<const GLBuffer*>(index_buffer.buffer) != nullptr);
+            const GLBuffer& gl_buffer = dynamic_cast<const GLBuffer&>(*index_buffer.buffer);
             gl_vertex_array.gl_bind_index_buffer(
                 gl_buffer,
                 index_buffer.format
@@ -173,10 +173,10 @@ void GLRenderingProgramInvocation::draw_impl(
             case ShaderResourceType::SampledTexture: {
                 assert(resource.sampled_texture.texture != nullptr);
                 assert(resource.sampled_texture.sampler != nullptr);
-                assert(dynamic_cast<GLTexture*>(resource.sampled_texture.texture));
-                assert(dynamic_cast<GLSampler*>(resource.sampled_texture.sampler));
-                GLTexture& gl_texture = dynamic_cast<GLTexture&>(*resource.sampled_texture.texture);
-                GLSampler& gl_sampler = dynamic_cast<GLSampler&>(*resource.sampled_texture.sampler);
+                assert(dynamic_cast<const GLTexture*>(resource.sampled_texture.texture));
+                assert(dynamic_cast<const GLSampler*>(resource.sampled_texture.sampler));
+                const GLTexture& gl_texture = dynamic_cast<const GLTexture&>(*resource.sampled_texture.texture);
+                const GLSampler& gl_sampler = dynamic_cast<const GLSampler&>(*resource.sampled_texture.sampler);
                 gl_device.gl_bind_texture(*context, binding, gl_texture);
                 gl_device.gl_bind_sampler(*context, binding, gl_sampler);
                 break;

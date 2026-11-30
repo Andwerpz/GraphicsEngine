@@ -49,7 +49,7 @@ public:
     //   stored within this buffer
     void gl_bind_vertex_buffer(
         GLuint slot,
-        GLBuffer& buffer,
+        const GLBuffer& buffer,
         GLintptr offset,
         GLsizei stride,
         VertexInputRate rate
@@ -69,7 +69,7 @@ public:
 
     // binds a buffer to this vertex array as an index buffer
     void gl_bind_index_buffer(
-        GLBuffer& buffer,
+        const GLBuffer& buffer,
         IndexFormat index_format
     );
 

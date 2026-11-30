@@ -44,6 +44,12 @@ void UINode::set_margin_max(glm::vec2 _margin_max) {
     margin_max = _margin_max;
 }
 
+void UINode::set_hidden(bool _hidden) {
+    bool should_notify = !hidden && _hidden;
+    hidden = _hidden;
+    if(should_notify) context.hide_node(this);
+}
+
 void UINode::update(float dt) {
     update_impl(dt);
     for(int i = 0; i < children.size(); i++) {
@@ -53,6 +59,9 @@ void UINode::update(float dt) {
 }
 
 void UINode::render(UIRenderer& renderer) {
+    // if we are hidden, don't render
+    if(hidden) return;
+
     bool is_clipping = false;
     auto set_clip = [&](bool should_clip) -> void {
         if(should_clip == is_clipping) return;
@@ -125,6 +134,10 @@ glm::vec2 UINode::get_absolute_mouse_pos() {
     return context.get_mouse_pos();
 }
 
+glm::vec2 UINode::get_mouse_pos() {
+    return get_absolute_mouse_pos() - get_absolute_pos();
+}
+
 void UINode::bring_to_front() {
     if(parent.has_value()) {
         parent.value()->bring_child_to_front(this);
@@ -140,7 +153,7 @@ bool UINode::hit_test(glm::vec2 pos) {
 std::optional<UINode*> UINode::find_hit_child(glm::vec2 pos) {
     for(int i = (int) children.size() - 1; i >= 0; i--) {
         UINode* child = children[i].get();
-        if(!child->hit_testable()) continue;
+        if(!child->hit_testable() || child->is_hidden()) continue;
         if(child->hit_test(pos - child->get_pos())) {
             return child;
         }
@@ -150,6 +163,15 @@ std::optional<UINode*> UINode::find_hit_child(glm::vec2 pos) {
 
 void UINode::destroy() {
     context.destroy_node(this);
+}
+
+void UINode::drop_focus() {
+    if(!focused) return;
+    context.update_focused_node();
+}
+
+void UINode::take_focus() {
+    context.update_focused_node(this);
 }
 
 void UINode::resolve_layout() {

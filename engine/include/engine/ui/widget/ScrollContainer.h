@@ -3,6 +3,7 @@
 #include <engine/ui/node/OffsetContainer.h>
 #include <engine/ui/node/DragHandle.h>
 #include <engine/ui/NodeStateColor.h>
+#include <engine/util/Signal.h>
 
 #include <iostream>
 
@@ -14,16 +15,19 @@ namespace engine::ui {
 // TODO 
 // - implement minimum handle length
 
-class ScrollContainer : public UINode {
+class ScrollContainer : public UINode, public engine::util::SignalHandler {
+public:
     static inline constexpr float DRAG_HANDLE_WIDTH = 10.0f;
 
-public:
     ScrollContainer(
         UIContext& context
     ) : UINode(context),
-        contents(UINode::emplace_child<OffsetContainer>()),
-        handle {&UINode::emplace_child<DragHandle>(), &UINode::emplace_child<DragHandle>()},
-        handle_color {NodeStateColor(*handle[0]), NodeStateColor(*handle[1])}
+        contents(UINode::emplace_child<OffsetContainer>(context)),
+        handle {&UINode::emplace_child<DragHandle>(context), &UINode::emplace_child<DragHandle>(context)},
+        handle_color {
+            NodeStateColor::create_default(*handle[0]),
+            NodeStateColor::create_default(*handle[1])
+        }
     {   
         set_should_clip(true);
 
@@ -33,7 +37,8 @@ public:
 
         // drag handles
         for(int i = 0; i < 2; i++) {
-            handle[i]->set_on_drag_begin(
+            bind(
+                handle[i]->get_drag_begin_signal(),
                 [this, axis = i]() -> void {
                     if(!contents.get_enable_offset()[axis]) return;
                     drag_handle_offset[axis] = calc_handle_offset(
@@ -43,7 +48,8 @@ public:
                     );
                 }
             );
-            handle[i]->set_on_move(
+            bind(
+                handle[i]->get_move_signal(),
                 [this, axis = i](glm::vec2 delta) -> void {
                     float cur_handle_off = drag_handle_offset[axis] + delta[axis];
                     float offset = calc_viewport_offset(

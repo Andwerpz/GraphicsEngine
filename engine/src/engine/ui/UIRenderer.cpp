@@ -18,9 +18,6 @@ UIRenderer::UIRenderer(
     GraphicsDevice& device,
     RenderTarget& target
 ) : engine::render::Renderer2D(device, target) {
-    // reset();
-
-    // create stuff needed to render
     using namespace engine::graphics;
     uint32_t width = target.get_width();
     uint32_t height = target.get_height();
@@ -70,6 +67,29 @@ UIRenderer::UIRenderer(
         blur_invocation_vertical->do_clear_color(false);
         blur_invocation_vertical->do_clipping(true);
     }
+}
+
+void UIRenderer::draw_image_rect(
+    Rect2 rect,
+    Image& image,
+    Rect2 uv_rect,
+    glm::vec4 color,
+    int quarter_turns
+) {
+    // get/cache texture
+    uint64_t asset_id = image.get_asset_id();
+    if(!asset_textures.contains(asset_id)) {
+        auto texture = device.create_texture(
+            engine::graphics::TextureDimension::D2,
+            engine::graphics::TextureFormat::RGBA32F,
+            image.get_width(),
+            image.get_height(),
+            1, 1
+        );
+        texture->upload_image(image);
+        asset_textures.emplace(asset_id, std::move(texture));
+    }
+    draw_rect(rect, *asset_textures.at(asset_id), color, uv_rect, quarter_turns);
 }
 
 void UIRenderer::draw_line(
@@ -187,7 +207,7 @@ void UIRenderer::draw_text(
         pos = glm::round(pos);
 
         glm::vec2 dim = {glyph.width, glyph.height};
-        dim += glm::vec2 {0.5, 0.5};
+        dim += glm::vec2 {1.0, 1.0};
 
         glm::vec2 uv_pos = {glyph.atlas_x, glyph.atlas_y};
         uv_pos.x /= atlas.get_width();
@@ -203,7 +223,7 @@ void UIRenderer::draw_text(
         model[3][1] = pos.y;
 
         Rect2 uv = {uv_pos, uv_dim};
-        draw_quad(model, atlas_texture, color, uv);
+        draw_rect(Rect2 {pos, dim}, atlas_texture, color, uv);
         pen.x += glyph.advance_x;
     }
 }

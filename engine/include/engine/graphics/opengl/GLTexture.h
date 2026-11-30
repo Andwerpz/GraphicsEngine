@@ -18,7 +18,7 @@ public:
     GLTexture(GLTexture&&);
     ~GLTexture(); 
 
-    GLuint get_handle() {
+    GLuint get_handle() const {
         return handle;
     }
 

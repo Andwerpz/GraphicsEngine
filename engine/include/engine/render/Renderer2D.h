@@ -65,13 +65,14 @@ public:
         RenderTarget& target
     );
     NON_COPYABLE_NON_MOVABLE(Renderer2D);
+    virtual ~Renderer2D() = default;
 
     // two quad draw commands can be batched together if they share the same material
     // for now, just holds the texture that is supposed to be bound
     // a Material is meant to be lightweight and copied around
     // TODO fragment shader + full list of stuff bound to the fragment shader
     struct Material {
-        Texture* texture = nullptr;   // nullptr indicates binding to the default texture
+        const Texture* texture = nullptr;   // nullptr indicates binding to the default texture
     };
 
     // quad instances are uploaded to the GPU as
@@ -88,19 +89,25 @@ public:
     void draw_quad(glm::mat4 model, glm::vec4 color);
     void draw_quad(
         glm::mat4 model,
-        Texture& texture,
+        const Texture& texture,
         glm::vec4 color = {1, 1, 1, 1},
         Rect2 uv = {{0, 0}, {1, 1}}
     );
 
     // draw axis + pixel aligned quad helpers
     // a pixel is covered by a rect if its center lies inside the rect
-    void draw_rect(Rect2 rect, glm::vec4 color);
+    // quarter_turns is the number of 90 deg CCW turns to make
+    void draw_rect(
+        Rect2 rect, 
+        glm::vec4 color, 
+        int quarter_turns = 0
+    );
     void draw_rect(
         Rect2 rect,
-        Texture& texture,
+        const Texture& texture,
         glm::vec4 color = {1, 1, 1, 1},
-        Rect2 uv = {{0, 0}, {1, 1}}
+        Rect2 uv = {{0, 0}, {1, 1}},
+        int quarter_turns = 0
     );
 
     // custom rendering pass
@@ -135,7 +142,7 @@ protected:
     void push_quad(glm::mat4 model, Rect2 uv, glm::vec4 color, Material material);
     
     // push axis + pixel aligned quad to rendering pipeline
-    void push_rect(Rect2 rect, Rect2 uv, glm::vec4 color, Material material);
+    void push_rect(Rect2 rect, Rect2 uv, glm::vec4 color, Material material, int quarter_turns = 0);
 
     // underlying graphics device used for rendering
     GraphicsDevice& device;

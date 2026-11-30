@@ -8,14 +8,15 @@ Window::Window(
     glm::vec2 pos,
     glm::vec2 content_dim
 ) : UINode(context),
-    header(UINode::emplace_child<DragHandle>()),
+    header(UINode::emplace_child<DragHandle>(context)),
     title(header.emplace_child<Label>(
+        context,
         title_text,
         "engine://res/fonts/consolas.ttf", 12.0
     )),
-    contents(UINode::emplace_child<Container>()),
-    edges(UINode::emplace_child<EdgeHandle>()),
-    close_button(header.emplace_child<Button>())
+    contents(UINode::emplace_child<Container>(context)),
+    edges(UINode::emplace_child<EdgeHandle>(context)),
+    close_button(header.emplace_child<Button>(context))
 {   
     set_offset(pos);
     set_fixed_dim(glm::vec2(content_dim.x, content_dim.y + HEADER_HEIGHT));
@@ -24,12 +25,14 @@ Window::Window(
     // header
     header.set_fixed_dim(glm::vec2 {content_dim.x, HEADER_HEIGHT});
     header.set_anchor(glm::vec2(0), glm::vec2(1, 0));
-    header.set_on_drag_begin([&]() -> void {
-        drag_start_pos = get_pos();
-    });
-    header.set_on_move([&](glm::vec2 delta) -> void {
-        set_offset(drag_start_pos + delta);
-    });
+    bind(
+        header.get_drag_begin_signal(),
+        [&]() { drag_start_pos = get_pos(); }
+    );
+    bind(
+        header.get_move_signal(),
+        [&](glm::vec2 delta) { set_offset(drag_start_pos + delta); }
+    );
 
     // title
     // vertically center, horizontal right align title text
@@ -50,42 +53,49 @@ Window::Window(
     edges.set_anchor(glm::vec2(0), glm::vec2(1));
     edges.set_internal_width(EDGE_INTERNAL_WIDTH);
     edges.set_external_width(EDGE_EXTERNAL_WIDTH);
-    edges.set_on_drag_begin([&]() -> void {
-        drag_start_pos = get_pos();
-        drag_start_dim = get_dim();
-    });
-    edges.set_on_move([this](float left, float right, float top, float bottom) -> void {
-        // (a, b) are outward deltas of the two sides on this axis
-        // at most one of (a, b) are non-zero
-        auto clamp_axis = [](float& a, float& b, float start_len, float min_len) {
-            // if the window already starts below the minimum, just don't let it shrink further
-            float min_sum = std::min(min_len, start_len) - start_len;
-            float sum = a + b;
-            if(sum >= min_sum) {
-                // don't have to do any clamping
-                return;
-            }
+    bind(
+        edges.get_drag_begin_signal(),
+        [&]() {
+            drag_start_pos = get_pos();
+            drag_start_dim = get_dim();
+        }
+    );
+    bind(
+        edges.get_move_signal(),
+        [this](float left, float right, float top, float bottom) -> void {
+            // (a, b) are outward deltas of the two sides on this axis
+            // at most one of (a, b) are non-zero
+            auto clamp_axis = [](float& a, float& b, float start_len, float min_len) {
+                // if the window already starts below the minimum, just don't let it shrink further
+                float min_sum = std::min(min_len, start_len) - start_len;
+                float sum = a + b;
+                if(sum >= min_sum) {
+                    // don't have to do any clamping
+                    return;
+                }
 
-            // do clamping
-            float deficit = min_sum - sum;
-            if(a < 0.0f) a += deficit;
-            else b += deficit;
-        };
-        clamp_axis(left, right,  drag_start_dim.x, WINDOW_MIN_WIDTH);
-        clamp_axis(top,  bottom, drag_start_dim.y, WINDOW_MIN_HEIGHT);
+                // do clamping
+                float deficit = min_sum - sum;
+                if(a < 0.0f) a += deficit;
+                else b += deficit;
+            };
+            clamp_axis(left, right,  drag_start_dim.x, WINDOW_MIN_WIDTH);
+            clamp_axis(top,  bottom, drag_start_dim.y, WINDOW_MIN_HEIGHT);
 
-        glm::vec2 new_pos = {drag_start_pos.x - left, drag_start_pos.y - top};
-        glm::vec2 new_dim = {drag_start_dim.x + left + right, drag_start_dim.y + top + bottom};
-        set_offset(new_pos);
-        set_fixed_dim(new_dim);
-    });
+            glm::vec2 new_pos = {drag_start_pos.x - left, drag_start_pos.y - top};
+            glm::vec2 new_dim = {drag_start_dim.x + left + right, drag_start_dim.y + top + bottom};
+            set_offset(new_pos);
+            set_fixed_dim(new_dim);
+        }
+    );
 
     // close button
     close_button.set_fixed_dim(glm::vec2(HEADER_HEIGHT));
     close_button.set_offset(glm::vec2(0));
     close_button.set_anchor(glm::vec2(1, 0));
     close_button.set_pivot(glm::vec2(1, 0));
-    close_button.set_callback(
+    engine::util::SignalHandler::bind<>(
+        close_button.get_click_signal(),
         [this]() -> void {
             destroy();
         }
@@ -103,7 +113,7 @@ void Window::render_content(UIRenderer& renderer) {
     }
 
     // background tint
-    constexpr float ALPHA = 0.7;
+    constexpr float ALPHA = 0.9;
     constexpr float COLOR = 0.1;
     renderer.draw_rect({{0, 0}, get_dim()}, {COLOR, COLOR, COLOR, ALPHA});
     
@@ -114,9 +124,8 @@ void Window::render_content(UIRenderer& renderer) {
 void Window::render_overlay(UIRenderer& renderer) {
     // outline
     renderer.draw_rect_outline(
-        {{0, 0}, get_dim()}, 
-        is_active() ? ACTIVE_OUTLINE_COLOR : OUTLINE_COLOR,
-        -1.0f   // draw 1px outside of window
+        {{0, 0}, get_dim()},
+        is_active() ? ACTIVE_OUTLINE_COLOR : OUTLINE_COLOR
     );
 }
 

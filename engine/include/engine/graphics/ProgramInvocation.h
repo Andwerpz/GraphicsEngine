@@ -50,8 +50,8 @@ public:
     );
     void bind_sampled_texture(
         std::string_view name,
-        Texture& texture,
-        Sampler& sampler
+        const Texture& texture,
+        const Sampler& sampler
     );
 
     // retrieve a token that can be used to set uniforms
@@ -81,8 +81,8 @@ protected:
             Buffer* buffer = nullptr;
         } uniform_buffer;
         struct SampledTexture {
-            Texture* texture = nullptr;
-            Sampler* sampler = nullptr;
+            const Texture* texture = nullptr;
+            const Sampler* sampler = nullptr;
         } sampled_texture;
 
         static ResourceBinding create_uniform_buffer(Buffer& buffer) {
@@ -91,7 +91,7 @@ protected:
             res.uniform_buffer.buffer = &buffer;
             return res;
         }
-        static ResourceBinding create_sampled_texture(Texture& texture, Sampler& sampler) {
+        static ResourceBinding create_sampled_texture(const Texture& texture, const Sampler& sampler) {
             ResourceBinding res;
             res.type = ShaderResourceType::SampledTexture;
             res.sampled_texture.texture = &texture;
@@ -167,14 +167,14 @@ class RenderingProgramInvocation : public ProgramInvocation {
 public: 
     void bind_vertex_attribute(
         std::string_view name,
-        Buffer& buffer,
+        const Buffer& buffer,
         uint32_t offset,
         uint32_t stride,
         VertexInputRate rate,
         VertexFormat format
     );
     void bind_index_buffer(
-        Buffer& buffer,
+        const Buffer& buffer,
         IndexFormat format
     );
     void bind_render_target(
@@ -223,11 +223,11 @@ protected:
         uint32_t nr_locations;      // number of locations this attribute spans
 
         // bound by the user
-        Buffer* buffer = nullptr;   // null = unbound
-        uint32_t offset;            // byte of the first element
-        uint32_t stride;            // bytes between elements
-        VertexInputRate rate;       // the granularity that an element in the buffer should be interpreted at
-        VertexFormat format;        // how the underlying driver should interpret the data in the buffer
+        const Buffer* buffer = nullptr; // null = unbound
+        uint32_t offset;                // byte of the first element
+        uint32_t stride;                // bytes between elements
+        VertexInputRate rate;           // the granularity that an element in the buffer should be interpreted at
+        VertexFormat format;            // how the underlying driver should interpret the data in the buffer
     };
 
     // mapping vertex attribute first location -> vertex attribute
@@ -243,7 +243,7 @@ protected:
 
 	// optionally bind an index buffer for indexed rendering
 	struct IndexBufferBinding {
-		Buffer* buffer;
+		const Buffer* buffer;
 		IndexFormat format;
 	};
 	std::optional<IndexBufferBinding> index_buffer;
