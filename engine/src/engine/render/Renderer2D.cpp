@@ -44,8 +44,8 @@ Renderer2D::Renderer2D(
     }
 
     auto create_program = [&](const std::string& name) -> std::unique_ptr<RenderingProgram> {
-        auto vertex_source = engine::asset::load_asset("engine://res/shaders/render/renderer2d/" + name + ".vert");
-        auto fragment_source = engine::asset::load_asset("engine://res/shaders/render/renderer2d/" + name + ".frag");
+        auto vertex_source = engine::asset::load_asset("engine://res/render/renderer2d/" + name + ".vert");
+        auto fragment_source = engine::asset::load_asset("engine://res/render/renderer2d/" + name + ".frag");
         auto vertex_shader = device.create_shader(
             std::string_view((char*) vertex_source.data(), vertex_source.size()),
             ShaderStage::Vertex

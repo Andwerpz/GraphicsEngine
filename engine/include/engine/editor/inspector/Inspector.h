@@ -277,8 +277,8 @@ public:
         widget_label_container(container.emplace_child<Container>(context)),
         widget_container(container.emplace_child<Container>(context)),
         header(UINode::emplace_child<TextButton>(context, "")),
-        header_text(header.emplace_child<Label>(context, "", "engine://res/fonts/consolas.ttf", 12.0)),
-        chevron(Image::load("engine://res/ui/chevron.png"))
+        header_text(header.emplace_child<Label>(context, "", "engine://res/font/consolas.ttf", 12.0)),
+        chevron(Image::load("engine://res/editor/chevron.png"))
     {
         switch(kind) {
         case Kind::Root:

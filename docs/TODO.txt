@@ -1,0 +1,23 @@
+uhh, list of things to do
+
+-- PROJECTS --
+- black hole raytracing
+- non-euclidean rendering 
+- 4D rendering
+- portals
+- realtime subsurface scattering?
+  - https://developer.nvidia.com/gpugems/gpugems/part-iii-materials/chapter-16-real-time-approximations-subsurface-scattering
+- better shadows
+
+-- ENGINE FEATURES --
+- context menu
+- 3D mesh asset
+- 3D level editor
+- 2D/3D physics engine
+- make a proper engine test suite
+  - currently, graphics, ui, and application tests just startup a window and run forever
+    should make them actually check for something
+  - probably need a way to emulate the user clicking around for the UI tests specifically
+
+-- FIXES / IMPROVEMENTS --
+

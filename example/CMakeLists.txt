@@ -3,8 +3,13 @@ project(example LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_executable(example
-    src/main.cpp
+file(GLOB_RECURSE EXAMPLE_SOURCES CONFIGURE_DEPENDS
+    src/*.cpp
+)
+add_executable(example ${EXAMPLE_SOURCES})
+target_include_directories(example
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
 # add engine as a subproject

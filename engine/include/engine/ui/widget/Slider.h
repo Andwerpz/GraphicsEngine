@@ -34,7 +34,7 @@ public:
         background_color(NodeStateColor::create_default(*this)),
         foreground_color(NodeStateColor::create_default(*this, FOREGROUND_COLOR)),
         drag_handle(emplace_child<DragHandle>(context)),
-        value_text(emplace_child<NumberLabel<T>>(context, value, "engine://res/fonts/consolas.ttf", 12.0))
+        value_text(emplace_child<NumberLabel<T>>(context, value, "engine://res/font/consolas.ttf", 12.0))
     {
         // drag handle
         drag_handle.set_anchor(glm::vec2(0), glm::vec2(1));

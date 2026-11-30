@@ -23,8 +23,8 @@ UIRenderer::UIRenderer(
     uint32_t height = target.get_height();
 
     auto create_program = [&](const std::string& name) -> std::unique_ptr<RenderingProgram> {
-        auto vertex_source = engine::asset::load_asset("engine://res/shaders/ui/" + name + ".vert");
-        auto fragment_source = engine::asset::load_asset("engine://res/shaders/ui/" + name + ".frag");
+        auto vertex_source = engine::asset::load_asset("engine://res/ui/" + name + ".vert");
+        auto fragment_source = engine::asset::load_asset("engine://res/ui/" + name + ".frag");
         auto vertex_shader = device.create_shader(
             std::string_view((char*) vertex_source.data(), vertex_source.size()),
             ShaderStage::Vertex

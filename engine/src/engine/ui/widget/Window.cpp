@@ -12,7 +12,7 @@ Window::Window(
     title(header.emplace_child<Label>(
         context,
         title_text,
-        "engine://res/fonts/consolas.ttf", 12.0
+        "engine://res/font/consolas.ttf", 12.0
     )),
     contents(UINode::emplace_child<Container>(context)),
     edges(UINode::emplace_child<EdgeHandle>(context)),

@@ -15,7 +15,7 @@ public:
     Label(
         UIContext& context,
         std::string text,
-        std::string_view font_addr = "engine://res/fonts/consolas.ttf",
+        std::string_view font_addr = "engine://res/font/consolas.ttf",
         float font_size = 12.0
     );
 

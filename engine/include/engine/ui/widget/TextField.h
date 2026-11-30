@@ -25,7 +25,7 @@ public:
                 update_text();
             }
         ),
-        text(emplace_child<Label>(context, "", "engine://res/fonts/consolas.ttf", 12.0)),
+        text(emplace_child<Label>(context, "", "engine://res/font/consolas.ttf", 12.0)),
         color(NodeStateColor::create_default(*this))
     {
         // text

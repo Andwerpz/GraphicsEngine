@@ -16,7 +16,7 @@ public:
     ToggleButton(
         UIContext& context,
         std::string text,
-        std::string_view font_addr = "engine://res/fonts/consolas.ttf",
+        std::string_view font_addr = "engine://res/font/consolas.ttf",
         float font_size = 12.0f
     ) : Button(context),
         label(emplace_child<Label>(context, text, font_addr, font_size)),
