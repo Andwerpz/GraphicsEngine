@@ -5,14 +5,6 @@
 
 namespace engine::graphics::opengl {
 
-GLSampler::GLSampler(GLSampler&& other) :
-    engine::graphics::Sampler(std::move(other)),
-    device(other.device),
-    handle(other.handle)
-{
-    other.handle = 0;
-}
-
 GLSampler::~GLSampler() {
     if(handle != 0) {
         device.gl_delete_sampler(*this);

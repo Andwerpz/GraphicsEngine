@@ -12,7 +12,7 @@
 
 #include "ShaderInterface.h"
 #include "ShaderResource.h"
-#include "RenderTarget.h"
+#include "Surface.h"
 
 namespace engine::graphics {
 
@@ -48,6 +48,10 @@ public:
         std::string_view name,
         Buffer& uniform_buffer
     );
+    void bind_storage_buffer(
+        std::string_view name,
+        Buffer& storage_buffer
+    );
     void bind_sampled_texture(
         std::string_view name,
         const Texture& texture,
@@ -61,6 +65,7 @@ public:
 
     // use generated tokens to set uniform values
     void set_uniform(UniformToken<int> token, int val);
+    void set_uniform(UniformToken<uint32_t> token, uint32_t val);
     void set_uniform(UniformToken<float> token, float val);
     void set_uniform(UniformToken<glm::vec2> token, glm::vec2 val);
     void set_uniform(UniformToken<glm::vec3> token, glm::vec3 val);
@@ -80,6 +85,9 @@ protected:
         struct UniformBuffer {
             Buffer* buffer = nullptr;
         } uniform_buffer;
+        struct StorageBuffer {
+            Buffer* buffer = nullptr;
+        } storage_buffer;
         struct SampledTexture {
             const Texture* texture = nullptr;
             const Sampler* sampler = nullptr;
@@ -89,6 +97,12 @@ protected:
             ResourceBinding res;
             res.type = ShaderResourceType::UniformBuffer;
             res.uniform_buffer.buffer = &buffer;
+            return res;
+        }
+        static ResourceBinding create_storage_buffer(Buffer& buffer) {
+            ResourceBinding res;
+            res.type = ShaderResourceType::StorageBuffer;
+            res.storage_buffer.buffer = &buffer;
             return res;
         }
         static ResourceBinding create_sampled_texture(const Texture& texture, const Sampler& sampler) {
@@ -154,13 +168,61 @@ enum class VertexFormat {
     Float32x3,
     Float32x4,
     Float32x4x4,
+    Int32x1,
+    Int32x2,
+    Int32x3,
+    Int32x4,
 };
 
 // how each index element should be interpreted
 enum class IndexFormat {
+    UInt8,
     UInt16,
     UInt32,
 };
+
+// if and how we should cull faces
+enum class CullMode {
+    None,
+    Front,
+    Back,
+};
+
+// what underlying channels to clear
+enum class ClearFlags : uint64_t {
+    None    = 0,
+    Color   = 1 << 0,
+    Depth   = 1 << 1,
+};
+constexpr ClearFlags operator|(ClearFlags lhs, ClearFlags rhs) {
+    return static_cast<ClearFlags>(
+        static_cast<uint64_t>(lhs) | static_cast<uint64_t>(rhs)
+    );
+}
+constexpr ClearFlags operator&(ClearFlags lhs, ClearFlags rhs) {
+    return static_cast<ClearFlags>(
+        static_cast<uint64_t>(lhs) & static_cast<uint64_t>(rhs)
+    );
+}
+constexpr ClearFlags operator^(ClearFlags lhs, ClearFlags rhs) {
+    return static_cast<ClearFlags>(
+        static_cast<uint64_t>(lhs) ^ static_cast<uint64_t>(rhs)
+    );
+}
+constexpr ClearFlags operator~(ClearFlags flags) {
+    return static_cast<ClearFlags>(
+        ~static_cast<uint64_t>(flags)
+    );
+}
+constexpr ClearFlags& operator|=(ClearFlags& lhs, ClearFlags rhs) {
+    return lhs = lhs | rhs;
+}
+constexpr ClearFlags& operator&=(ClearFlags& lhs, ClearFlags rhs) {
+    return lhs = lhs & rhs;
+}
+constexpr ClearFlags& operator^=(ClearFlags& lhs, ClearFlags rhs) {
+    return lhs = lhs ^ rhs;
+}
 
 // everything required to invoke a rendering program
 class RenderingProgramInvocation : public ProgramInvocation {
@@ -178,13 +240,15 @@ public:
         IndexFormat format
     );
     void bind_render_target(
-        RenderTarget& target
+        std::string_view name,
+        const Surface& surface
+    );
+    void bind_depth_target(
+        const Surface& surface
     );
 
     // modifies the behaviour when executing the program
     void do_depth_testing(bool val);
-    void do_clear_color(bool val);
-    void do_clear_depth(bool val);
 
     void do_clipping(bool val);
     void set_clip_rect(
@@ -193,6 +257,11 @@ public:
         uint32_t width,
         uint32_t height
     );
+
+    void set_cull_mode(CullMode mode);
+
+    // clears every attached surface selected by the flags
+    void clear(ClearFlags flags);
 
     // validates that everything is bound before drawing
 	void draw(
@@ -208,6 +277,7 @@ protected:
         Program& program
     );
 
+    // when this method is called, it's guaranteed that inputs and outputs will be validated
 	virtual void draw_impl(
         uint32_t nr_primitives, 
         uint32_t nr_instances,
@@ -215,14 +285,24 @@ protected:
         uint32_t first_instance
     ) = 0;
 
-    // describes a contiguous region of vertex attribute locations
-    // describes how to interpret the data in a buffer / how that data should be fed into the shader
+    // when this method is called, it's guaranteed that outputs will be validated
+    virtual void clear_impl(ClearFlags flags) = 0;
+
+    // makes sure all vertex attributes have some buffer bound to them
+    void validate_inputs();
+
+    // makes sure all output channels have some surface bound to them
+    // makes sure all bound surfaces are not expired
+    void validate_outputs();
+
+    // -- INPUT --
+    // describes one input interface variable from the first shader stage and the resource bound to it
     struct VertexAttribute { 
-        // derived from shader vertex input layout
+        // input layout, each input variable can occupy a range of locations
         uint32_t location;          // first location
         uint32_t nr_locations;      // number of locations this attribute spans
 
-        // bound by the user
+        // describes a buffer bound by the user to supply information for this input variable
         const Buffer* buffer = nullptr; // null = unbound
         uint32_t offset;                // byte of the first element
         uint32_t stride;                // bytes between elements
@@ -237,7 +317,6 @@ protected:
     std::set<uint32_t> bound_attributes;
 
     // set of dirty vertex attributes, these are set when the user binds/unbinds a buffer from a vertex attribute
-    // these are mainly so that the underlying driver implementations know when a vertex attribute changed
     // the underlying implementation is free to do whatever it wants with this
     std::set<uint32_t> dirty_attributes;
 
@@ -247,29 +326,51 @@ protected:
 		IndexFormat format;
 	};
 	std::optional<IndexBufferBinding> index_buffer;
-
+    
     // set when the user binds/unbinds the index buffer
     bool dirty_index_buffer = false;
 
-    // target this invocation will render to
-    // render target should be validated before being bound
-    std::optional<RenderTarget*> render_target;
+    // -- OUTPUT --
+    // describes one output interface variable from the last shader stage and what it's supposed to feed into
+    struct RenderTarget {
+        // output layout
+        uint32_t location;
 
-    // set when the user binds/unbinds the render target
-    bool dirty_render_target = false;
+        // renderable surface bound by the user
+        // renderable surface bound by the user
+        std::unique_ptr<Surface> surface;
+    };
 
+    // where this invocation will render to
+    std::map<uint32_t, RenderTarget> targets;
+
+    // set of render targets that have a bound surface
+    std::set<uint32_t> bound_targets;
+
+    // set of dirty render targets, these are set when the user binds a surface
+    // the underlying implementation is free to do whatever it wants with this
+    std::set<uint32_t> dirty_targets;
+
+    // surface to render depth information to
+    // if depth testing is enabled but no depth target is bound, an internal depth buffer should be created
+    std::unique_ptr<Surface> depth_target;
+
+    // set when the depth target gets bound/unbound
+    bool dirty_depth_target = false;
+
+    // -- BEHAVIOUR --
     // if not set, defaults to true if a depth buffer is bound to the render target false otherwise
-    // it is an error to set this to true when the render target does not have a depth buffer
+    // if set to true and no depth target is bound, an internally managed depth target should be manufactured
     std::optional<bool> depth_testing = std::nullopt;
-
-    // clear flags sent to the render target at the beginning of execution
-    ClearFlags clear_flags = ClearFlags::Color | ClearFlags::Depth;
 
     // clip rect limits the area that gets rendered to on the target
     // by default, the clip rect contains the entire target
     int32_t clip_min_x, clip_min_y;
     uint32_t clip_width, clip_height;
     bool clipping = false;
+
+    // how we should cull faces
+    CullMode cull_mode = CullMode::None;
 };
 
 class ComputeProgramInvocation : public ProgramInvocation {

@@ -25,11 +25,11 @@ ProgramInvocation::ProgramInvocation(
             case ShaderResourceType::UniformBuffer: {
                 // generate a default uniform buffer
                 uint64_t buffer_size = resource_interface.uniform_buffer.blockvar.size;
-                auto buffer = device.create_buffer(
-                    buffer_size,
-                    BufferUsage::Uniform,
-                    BufferFrequency::Dynamic
-                );
+                auto buffer = device.create_buffer({
+                    .size = buffer_size,
+                    .usage = BufferUsage::Uniform,
+                    .frequency = BufferFrequency::Dynamic,
+                });
                 bind_uniform_buffer(resource_interface.name, *buffer);
                 uniform_buffers.emplace_back(std::move(buffer));
                 break;
@@ -65,6 +65,30 @@ void ProgramInvocation::bind_uniform_buffer(std::string_view name, Buffer& unifo
     bind_resource(location, ResourceBinding::create_uniform_buffer(uniform_buffer));
 }
 
+void ProgramInvocation::bind_storage_buffer(std::string_view name, Buffer& storage_buffer) {
+    ShaderInterface& program_interface = program.get_interface();
+    ShaderResourceLocation location = program_interface.get_resource_location(std::string(name));
+
+    // check underlying resource binding
+    if(program_interface.get_resource_type(location) != ShaderResourceType::StorageBuffer) {
+        engine::util::throw_error("bind_storage_buffer underlying resource descriptor is not StorageBuffer");
+    }
+
+    // given buffer needs to be of type storage
+    if(storage_buffer.get_usage() != BufferUsage::Storage) {
+        engine::util::throw_error("buffer needs to be a storage buffer");
+    }
+
+    // make sure the buffer is large enough
+    const ShaderResource& resource_interface = program_interface.get_resource(location);
+    uint64_t required_size = resource_interface.storage_buffer.blockvar.size;
+    if(storage_buffer.get_size() < required_size) {
+        engine::util::throw_error("storage buffer not large enough, required size : " + std::to_string(required_size));
+    }
+
+    bind_resource(location, ResourceBinding::create_storage_buffer(storage_buffer));
+}
+
 void ProgramInvocation::bind_sampled_texture(std::string_view name, const Texture& texture, const Sampler& sampler) {
     ShaderInterface& program_interface = program.get_interface();
     ShaderResourceLocation location = program_interface.get_resource_location(std::string(name));
@@ -75,10 +99,33 @@ void ProgramInvocation::bind_sampled_texture(std::string_view name, const Textur
         engine::util::throw_error("bind_sampled_texture underlying resource descriptor is not SampledTexture");
     }
 
-    // make sure texture dimension is correct
+    // make sure texture matches shader resource
     const ShaderImageType& image_type = resource.sampled_texture.image_type;
-    if(image_type.dimension != texture.get_dimension()) {
-        engine::util::throw_error("bind_sampled_texture texture dimension mismatch");
+    bool dimension_matches = false;
+    switch(image_type.dimension) {
+        case ShaderImageDimension::D1:
+            break;
+        case ShaderImageDimension::D2:
+            dimension_matches = texture.get_dimension() == TextureDimension::D2 && !texture.is_cube();
+            break;
+        case ShaderImageDimension::D3:
+            dimension_matches = texture.get_dimension() == TextureDimension::D3;
+            break;
+        case ShaderImageDimension::Cube:
+            dimension_matches = texture.is_cube();
+            break;
+    }
+    if(!dimension_matches) {
+        engine::util::throw_error("bind_sampled_texture texture dimension mismatch for : " + std::string(name));
+    }
+    if(image_type.multisampled) {
+        engine::util::throw_error("bind_sampled_texture multisampled images are not supported for : " + std::string(name));
+    }
+    if(image_type.arrayed && !texture.is_array()) {
+        engine::util::throw_error("bind_sampled_texture shader expects a texture array for : " + std::string(name));
+    }
+    if(!image_type.arrayed && texture.is_array()) {
+        engine::util::throw_error("bind_sampled_texture shader expects a non-array texture for : " + std::string(name));
     }
     
     // bind resource
@@ -197,16 +244,17 @@ UniformToken<T> ProgramInvocation::get_uniform(std::string_view _addr) {
             for(int i = 0; i < dimensions.size(); i++) {
                 assert(std::holds_alternative<ShaderArrayType>(type->type));
                 const ShaderArrayType& array_type = std::get<ShaderArrayType>(type->type);
-                assert(dimensions[i] == array_type.dimension);
+                uint64_t dimension = dimensions[i];
+                assert(dimension == array_type.dimension);
 
                 // get array index, make sure it isn't out of bounds
                 uint32_t array_index = get_array_index(addr);
-                if(array_index >= dimensions[i]) {
+                if(dimension != 0 && array_index >= dimension) {
                     engine::util::throw_error("array index " + std::to_string(array_index) + " out of bounds");
                 }
 
                 // index into array
-                curr_offset = (curr_offset * dimensions[i]) + array_index;
+                curr_offset = (curr_offset * dimension) + array_index;
                 type = array_type.base_type.get();
             }
             curr_offset *= blockvar->array_info.stride;
@@ -264,6 +312,15 @@ UniformToken<T> ProgramInvocation::get_uniform(std::string_view _addr) {
         }
         is_valid = true;
     }
+    else if constexpr(std::is_same_v<T, uint32_t>) {
+        if(!std::holds_alternative<ShaderScalarType>(type->type)) {
+            type_error("uint");
+        }
+        if(std::get<ShaderScalarType>(type->type) != ShaderScalarType::UInt) {
+            type_error("uint");
+        }
+        is_valid = true;
+    }
     else if constexpr(std::is_same_v<T, float>) {
         if(!std::holds_alternative<ShaderScalarType>(type->type)) {
             type_error("float");
@@ -307,7 +364,7 @@ UniformToken<T> ProgramInvocation::get_uniform(std::string_view _addr) {
         is_valid = true;
     }
     else {
-        engine::util::throw_error("invalid type");
+        engine::util::throw_error("invalid/unknown type");
     }
 
     // create token
@@ -321,6 +378,15 @@ static_assert(sizeof(int) == 4);
 template UniformToken<int>
 ProgramInvocation::get_uniform<int>(std::string_view);
 void ProgramInvocation::set_uniform(UniformToken<int> token, int val) {
+    Buffer& buffer = get_uniform_buffer(token.location);
+    assert(buffer.get_usage() == BufferUsage::Uniform);
+    buffer.upload_data(&val, 4, token.offset);
+}
+
+static_assert(sizeof(uint32_t) == 4);
+template UniformToken<uint32_t>
+ProgramInvocation::get_uniform<uint32_t>(std::string_view);
+void ProgramInvocation::set_uniform(UniformToken<uint32_t> token, uint32_t val) {
     Buffer& buffer = get_uniform_buffer(token.location);
     assert(buffer.get_usage() == BufferUsage::Uniform);
     buffer.upload_data(&val, 4, token.offset);
@@ -382,7 +448,14 @@ void ProgramInvocation::validate_resource_bindings() {
     ShaderInterface& interface = program.get_interface();
     assert(bound_resources.size() <= interface.get_resources().size());
     if(bound_resources.size() != interface.get_resources().size()) {
-        engine::util::throw_error("program invocation has unbound resource");
+        std::string error_str = "program invocation has unbound resource(s) :\n";
+        for(auto& entry : interface.get_resources()) {
+            if(bound_resources.contains(entry.first)) continue;
+            auto slot = entry.first.first;
+            auto location = entry.first.second;
+            error_str += "    location = (" + std::to_string(slot) + ", " + std::to_string(location) + "), name = " + entry.second.name + "\n";
+        }
+        engine::util::throw_error(error_str);
     }
 }
 
@@ -393,21 +466,30 @@ RenderingProgramInvocation::RenderingProgramInvocation(
 ) : ProgramInvocation(device, program) {
     // derive vertex attribute layout from program interface
     // vertex attributes should be input variables to the program
-    std::set<uint32_t> used_locations;
+    std::set<uint32_t> input_locations;
     for(auto& [location, input_var] : program.get_interface().get_inputs()) {
         uint32_t nr_locations = input_var.nr_locations;
         
         // all locations claimed by this input variable should be unused
         // I think the shader should fail to compile if not
         for(uint32_t _loc = location; _loc < location + nr_locations; _loc++) {
-            assert(!used_locations.contains(_loc));
-            used_locations.insert(_loc);
+            assert(!input_locations.contains(_loc));
+            input_locations.insert(_loc);
         }
 
         // add as vertex attribute
         attributes.emplace(location, VertexAttribute {
             .location = location,
             .nr_locations = nr_locations
+        });
+    }
+
+    // derive render target layout from program interface
+    // render targets should be output variables to the program
+    for(auto& [location, output_var] : program.get_interface().get_outputs()) {
+        assert(!targets.contains(location));
+        targets.emplace(location, RenderTarget {
+            .location = location
         });
     }
 }
@@ -420,9 +502,8 @@ void RenderingProgramInvocation::bind_vertex_attribute(
     VertexInputRate rate,
     VertexFormat format
 ) {
-    uint32_t location = program.get_interface().get_input_location(std::string(name));
-
     // make sure an attribute exists at location
+    uint32_t location = program.get_interface().get_input_location(std::string(name));
     if(!attributes.contains(location)) {
         engine::util::throw_error("vertex attribute does not exist at location : " + std::to_string(location));
     }
@@ -461,32 +542,36 @@ void RenderingProgramInvocation::bind_index_buffer(
 }
 
 void RenderingProgramInvocation::bind_render_target(
-    RenderTarget& target
+    std::string_view name,
+    const Surface& surface
 ) {
-    // make sure render target is validated
-    if(!target.is_validated()) {
-        engine::util::throw_error("render target must be validated before being bound to program invocation");
+    // make sure output variable exists at location
+    uint32_t location = program.get_interface().get_output_location(std::string(name));
+    if(!targets.contains(location)) {
+        engine::util::throw_error("invocation does not contain output variable with name : " + std::string(name));
     }
 
-    // check bound textures against interface
-    // make sure all output interface variables have a corresponding output in the target
-    for(const auto& [location, output_var] : program.get_interface().get_outputs()) {
-        if(!target.has_output(location)) {
-            engine::util::throw_error("render target does not have an output for variable : " + output_var.name);
-        }
+    // add binding
+    RenderTarget& target = targets.at(location);
+    target.surface = surface.clone();
+    bound_targets.insert(location);
+    dirty_targets.insert(location);
+}
 
-        // TODO make sure type of output is compatible?
+void RenderingProgramInvocation::bind_depth_target(
+    const Surface& surface
+) {
+    depth_target = surface.clone();
+    dirty_depth_target = true;
+}
+
+void RenderingProgramInvocation::clear(ClearFlags flags) {
+    validate_outputs();
+
+    if(flags == ClearFlags::None) {
+        return;
     }
-
-    // set render target
-    render_target.emplace(&target);
-    dirty_render_target = true;
-
-    // set default clip rect
-    clip_min_x = 0;
-    clip_min_y = 0;
-    clip_width = target.get_width();
-    clip_height = target.get_height();
+    clear_impl(flags);
 }
 
 void RenderingProgramInvocation::draw(
@@ -497,12 +582,8 @@ void RenderingProgramInvocation::draw(
 ) {
     // validate
     validate_resource_bindings();
-    if(bound_attributes.size() != attributes.size()) {
-        engine::util::throw_error("must bind all vertex attributes before drawing");
-    }
-    if(!render_target.has_value()) {
-        engine::util::throw_error("must bind render target before drawing");
-    }
+    validate_inputs();
+    validate_outputs();
 
     // call subclass impl
     draw_impl(
@@ -515,16 +596,6 @@ void RenderingProgramInvocation::draw(
 
 void RenderingProgramInvocation::do_depth_testing(bool val) {
     depth_testing = val;
-}
-
-void RenderingProgramInvocation::do_clear_color(bool val) {
-    if(val) clear_flags |= ClearFlags::Color;
-    else clear_flags &= ~ClearFlags::Color;
-}
-
-void RenderingProgramInvocation::do_clear_depth(bool val) {
-    if(val) clear_flags |= ClearFlags::Depth;
-    else clear_flags &= ~ClearFlags::Depth;
 }
 
 void RenderingProgramInvocation::do_clipping(bool val) {
@@ -541,6 +612,34 @@ void RenderingProgramInvocation::set_clip_rect(
     clip_min_y = min_y;
     clip_width = width;
     clip_height = height;
+}
+
+void RenderingProgramInvocation::set_cull_mode(CullMode mode) {
+    cull_mode = mode;
+}
+
+void RenderingProgramInvocation::validate_inputs() {
+    if(bound_attributes.size() != attributes.size()) {
+        engine::util::throw_error("must bind all vertex attributes before drawing");
+    }
+}
+
+void RenderingProgramInvocation::validate_outputs() {
+    if(bound_targets.size() != targets.size()) {
+        engine::util::throw_error("must bind all render targets before drawing");
+    }
+
+    for(auto& [location, target] : targets) {
+        assert(target.surface.get());
+        if(target.surface->is_expired()) {
+            engine::util::throw_error("trying to render to expired surface");
+        }
+    }
+    if(depth_target.get()) {
+        if(depth_target->is_expired()) {
+            engine::util::throw_error("trying to render with expired depth buffer");
+        }
+    }
 }
 
 }

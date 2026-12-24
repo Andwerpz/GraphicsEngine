@@ -8,6 +8,7 @@ namespace engine::graphics {
 
 enum class ShaderResourceType {
     UniformBuffer,
+    StorageBuffer,
     SampledTexture,
 };
 
@@ -24,7 +25,10 @@ struct ShaderBlockVariable {
     } struct_info;
 
     struct ArrayInfo {
+        // number of bytes between starts of adjacent elements
         uint64_t stride;
+
+        // a dimension of 0 indicates that the dimension is only known at runtime
         std::vector<uint64_t> dimensions;
     } array_info;
 
@@ -46,6 +50,14 @@ struct ShaderResource {
         UniformBuffer(ShaderType type, ShaderBlockVariable blockvar);
     } uniform_buffer;
 
+    // requires a buffer of type Storage
+    struct StorageBuffer {
+        ShaderType type;
+        ShaderBlockVariable blockvar;
+        StorageBuffer();
+        StorageBuffer(ShaderType type, ShaderBlockVariable blockvar);
+    } storage_buffer;
+
     // requires a texture and a sampler
     struct SampledTexture {
         ShaderImageType image_type;
@@ -56,6 +68,11 @@ struct ShaderResource {
     static ShaderResource create_uniform_buffer(
         std::string name, 
         ShaderType uniform_buffer_type,
+        ShaderBlockVariable blockvar
+    );
+    static ShaderResource create_storage_buffer(
+        std::string name,
+        ShaderType storage_buffer_type,
         ShaderBlockVariable blockvar
     );
     static ShaderResource create_sampled_texture(

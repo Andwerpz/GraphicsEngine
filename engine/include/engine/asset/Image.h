@@ -19,9 +19,6 @@ class ImageEditor;
 
 namespace engine::asset {
 
-// 2D grid of pixels
-// origin should be the top left (the first pixel in the data)
-
 // format of each pixel
 enum class ImageFormat {
     RGBA8,
@@ -34,6 +31,8 @@ enum class ImageAlphaMode {
     Premultiplied,  // `(r, g, b) / a` will give you the Straight color
 };
 
+// 2D grid of pixels
+// origin should be the top left (the first pixel in the data)
 class Image : public Asset {
 public:
     friend class Font;
@@ -44,6 +43,21 @@ public:
     ~Image() = default;
 
     static Image load(std::string_view addr);
+
+    // decodes an encoded image file
+    static Image load_memory(
+        std::string_view name, 
+        std::span<const std::byte> bytes
+    );
+
+    // straight RGBA8 pixels
+    // each pixel is 4 consecutive bytes, row 0 is the top of the image
+    static Image load_rgba8(
+        std::string_view name,
+        uint32_t width,
+        uint32_t height,
+        std::vector<std::byte>&& rgba
+    );
 
     void export_as_png(const fs::path& path);
 

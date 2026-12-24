@@ -120,7 +120,10 @@ Image::Image(
 }
 
 Image Image::load(std::string_view addr) {
-    std::vector<std::byte> bytes = load_asset(addr);
+    return load_memory(addr, Asset::load(addr));
+}
+
+Image Image::load_memory(std::string_view name, std::span<const std::byte> bytes) {
     if(bytes.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
         engine::util::throw_error("Image data too large");
     }
@@ -145,11 +148,26 @@ Image Image::load(std::string_view addr) {
     stbi_image_free(pixels);
 
     return Image(
-        addr,
+        name,
         width, height, 
         ImageFormat::RGBA8, 
         ImageAlphaMode::Straight, 
         std::move(data)
+    );
+}
+
+Image Image::load_rgba8(
+    std::string_view name,
+    uint32_t width,
+    uint32_t height,
+    std::vector<std::byte>&& rgba
+) {
+    return Image(
+        name,
+        width, height,
+        ImageFormat::RGBA8,
+        ImageAlphaMode::Straight,
+        std::move(rgba)
     );
 }
 

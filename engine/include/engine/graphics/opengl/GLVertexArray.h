@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "../ProgramInvocation.h"
+#include <engine/util/macro.h>
 
 namespace engine::graphics::opengl {
 
@@ -18,13 +19,10 @@ class GLVertexArray {
     using VertexInputRate = engine::graphics::VertexInputRate;
 
 public:
-    GLVertexArray(GLVertexArray&& other);
     ~GLVertexArray();
+    NON_COPYABLE_NON_MOVABLE(GLVertexArray);
 
     GLVertexArray() = delete;
-    GLVertexArray(const GLVertexArray&) = delete;
-    GLVertexArray& operator=(const GLVertexArray&) = delete;
-    GLVertexArray& operator=(GLVertexArray&&) = delete;
 
     GLuint get_handle() {
         return handle;

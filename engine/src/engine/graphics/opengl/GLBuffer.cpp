@@ -6,13 +6,6 @@
 
 namespace engine::graphics::opengl {
 
-GLBuffer::GLBuffer(GLBuffer&& other) : 
-    engine::graphics::Buffer(std::move(other)),
-    device(other.device), 
-    handle(other.handle) {
-    other.handle = 0;
-}
-
 GLBuffer::~GLBuffer() {
     if(handle != 0) {
         device.gl_delete_buffer(*this);
@@ -20,12 +13,10 @@ GLBuffer::~GLBuffer() {
 }
 
 GLBuffer::GLBuffer(
-    uint64_t size, 
-    BufferUsage usage,
-    BufferFrequency frequency,
+    BufferDesc desc,
     GLGraphicsDevice& device, 
     GLuint handle
-) : engine::graphics::Buffer(size, usage, frequency),
+) : engine::graphics::Buffer(desc),
     device(device),
     handle(handle)
 {

@@ -1,5 +1,6 @@
 #pragma once
 #include <glad/glad.h>
+#include <engine/util/macro.h>
 
 class GLFWwindow;
 
@@ -11,10 +12,10 @@ class GLContext {
     friend class GLGraphicsDevice;
 
 public:
-    GLContext(GLContext&&);
     ~GLContext();
+    NON_COPYABLE_NON_MOVABLE(GLContext);
 
-    GLFWwindow* get_glfw_window() {
+    GLFWwindow* get_glfw_window() const {
         return glfw_window;
     }
     
@@ -30,12 +31,9 @@ private:
     GLContext(
         GLGraphicsDevice& device,
         GLFWwindow* glfw_window
-    ) : device(device), glfw_window(glfw_window) {}
+    );
 
     GLContext() = delete;
-    GLContext(const GLContext&) = delete;
-    GLContext& operator=(const GLContext&) = delete;
-    GLContext& operator=(GLContext&&) = delete;
 
     // the device that created this context
     GLGraphicsDevice& device;

@@ -43,11 +43,14 @@ const size_t kCount = sizeof(kTable) / sizeof(kTable[0]) - 1;
 EmbeddedResource EmbeddedResource::load(std::string_view path) {
     std::string p(path);
     std::replace(p.begin(), p.end(), '\\\\', '/');
-    if (p.rfind(\"./\", 0) == 0) p.erase(0, 2);
-
-    auto it = std::lower_bound(kTable, kTable + kCount, p,
-        [](const Entry& e, const std::string& s) { return std::string_view(e.path) < s; });
-    if (it != kTable + kCount && p == it->path) {
+    if(p.rfind(\"./\", 0) == 0) p.erase(0, 2);
+    auto it = std::lower_bound(
+        kTable, kTable + kCount, p,
+        [](const Entry& e, const std::string& s) { 
+            return std::string_view(e.path) < s; 
+        }
+    );
+    if(it != kTable + kCount && p == it->path) {
         EmbeddedResource r;
         r.data = it->data;
         r.size = it->size;
@@ -55,6 +58,20 @@ EmbeddedResource EmbeddedResource::load(std::string_view path) {
     }
     return {};
 }
+
+bool EmbeddedResource::exists(std::string_view path) {
+    std::string p(path);
+    std::replace(p.begin(), p.end(), '\\\\', '/');
+    if(p.rfind(\"./\", 0) == 0) p.erase(0, 2);
+    auto it = std::lower_bound(
+        kTable, kTable + kCount, p,
+        [](const Entry& e, const std::string& s) { 
+            return std::string_view(e.path) < s; 
+        }
+    );
+    return it != kTable + kCount && p == it->path;
+}
+
 } // namespace engine::asset
 ")
   target_sources(${target} PRIVATE "${out}")

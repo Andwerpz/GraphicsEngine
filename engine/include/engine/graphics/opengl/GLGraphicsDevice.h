@@ -13,7 +13,6 @@
 #include "GLVertexArray.h"
 #include "GLRenderbuffer.h"
 #include "GLFramebuffer.h"
-#include "GLRenderTarget.h"
 #include "GLShader.h"
 #include "GLProgram.h"
 #include "GLWindow.h"
@@ -33,17 +32,59 @@ class GLGraphicsDevice : public engine::graphics::GraphicsDevice {
     friend class GLVertexArray;
     friend class GLRenderbuffer;
     friend class GLFramebuffer;
-    friend class GLTextureRenderTarget;
-    friend class GLWindowRenderTarget;
+    friend class GLRenderingProgram;
+    friend class GLRenderingProgramInvocation;
     friend class GLShader;
     friend class GLGraphicsProgram;
     friend class GLComputeProgram;
     friend class GLContext;
+    friend class GLWindow;
     
 public:
-    // -- INIT --
     GLGraphicsDevice();
+
+    // -- EXTERNAL API --
+    std::unique_ptr<engine::graphics::Buffer> create_buffer(
+        BufferDesc desc,
+        const void* data
+    ) override;
+    std::unique_ptr<engine::graphics::Texture> create_texture(
+        engine::graphics::TextureDesc desc
+    ) override;
+    std::unique_ptr<engine::graphics::Sampler> create_sampler(
+        SamplerFilter min_filter,
+        SamplerFilter mag_filter,
+        SamplerMipmapFilter mipmap_filter,
+        SamplerAddressMode address_u,
+        SamplerAddressMode address_v,
+        SamplerAddressMode address_w
+    ) override;
+
+    std::unique_ptr<engine::graphics::Shader> create_shader(
+        const std::string_view& source,
+        ShaderStage stage,
+        const fs::path& source_path
+    ) override;
+
+    std::unique_ptr<engine::graphics::RenderingProgram> create_rendering_program(
+        engine::graphics::Shader& vertex, 
+        engine::graphics::Shader& fragment,
+        PrimitiveTopology primitive_topology
+    ) override;
+    std::unique_ptr<engine::graphics::ComputeProgram> create_compute_program(
+        engine::graphics::Shader& compute
+    ) override;
+
+    std::unique_ptr<Window> create_window(
+        uint32_t width,
+        uint32_t height,
+        const char* title
+    ) override;
+
+    void present(Window& window) override;
+    void poll_errors() override;
     
+private:
     // -- UTILS --
     static GLenum gl_internal_format(TextureFormat format);
     static GLenum gl_format(TextureFormat format);
@@ -63,21 +104,14 @@ public:
 
     // context independent resources
     // all of these resources should get created in the headless context
-    GLBuffer gl_create_buffer(
-        uint64_t size, 
-        BufferUsage usage,
-        BufferFrequency frequency,
+    std::unique_ptr<GLBuffer> gl_create_buffer(
+        BufferDesc desc,
         const void* data
     );
-    GLTexture gl_create_texture(
-        TextureDimension type, 
-        TextureFormat format, 
-        uint32_t width, 
-        uint32_t height = 1, 
-        uint32_t depth = 1, 
-        uint32_t mip_levels = 1
+    std::unique_ptr<GLTexture> gl_create_texture(
+        engine::graphics::TextureDesc desc
     );
-    GLSampler gl_create_sampler(
+    std::unique_ptr<GLSampler> gl_create_sampler(
         SamplerFilter min_filter,
         SamplerFilter mag_filter,
         SamplerMipmapFilter mipmap_filter,
@@ -85,32 +119,32 @@ public:
         SamplerAddressMode address_v,
         SamplerAddressMode address_w
     );
-    GLRenderbuffer gl_create_renderbuffer(
+    std::unique_ptr<GLRenderbuffer> gl_create_renderbuffer(
         TextureFormat format,
         uint32_t width,
         uint32_t height
     );
-    GLShader gl_create_shader(
+    std::unique_ptr<GLShader> gl_create_shader(
         ShaderStage stage, 
         std::string source,
         std::vector<uint32_t> spirv_code
     );
-    GLRenderingProgram gl_create_rendering_program(
+    std::unique_ptr<GLRenderingProgram> gl_create_rendering_program(
         GLShader& vertex_shader, 
         GLShader& fragment_shader, 
         PrimitiveTopology primitive_topology
     );
-    GLComputeProgram gl_create_compute_program(GLShader& compute_shader);
+    std::unique_ptr<GLComputeProgram> gl_create_compute_program(GLShader& compute_shader);
 
     // context local resources
     // these resources are valid only within a specific context
-    GLVertexArray gl_create_vertex_array(
+    std::unique_ptr<GLVertexArray> gl_create_vertex_array(
         GLContext& context
     );
-    GLFramebuffer gl_create_framebuffer(
+    std::unique_ptr<GLFramebuffer> gl_create_framebuffer(
         GLContext& context
     );
-    GLFramebuffer gl_create_window_framebuffer(
+    std::unique_ptr<GLFramebuffer> gl_create_window_framebuffer(
         GLWindow& window
     );
 
@@ -186,67 +220,11 @@ public:
     );
     // void gl_barrier(...);
 
-    // -- EXTERNAL API --
-    std::unique_ptr<engine::graphics::Buffer> create_buffer(
-        uint64_t size, 
-        BufferUsage usage,
-        BufferFrequency frequency,
-        const void* data
-    ) override;
-    std::unique_ptr<engine::graphics::Texture> create_texture(
-        TextureDimension type, 
-        TextureFormat format, 
-        uint32_t width, 
-        uint32_t height, 
-        uint32_t depth, 
-        uint32_t mip_levels
-    ) override;
-    std::unique_ptr<engine::graphics::Sampler> create_sampler(
-        SamplerFilter min_filter,
-        SamplerFilter mag_filter,
-        SamplerMipmapFilter mipmap_filter,
-        SamplerAddressMode address_u,
-        SamplerAddressMode address_v,
-        SamplerAddressMode address_w
-    ) override;
-
-    std::unique_ptr<engine::graphics::TextureRenderTarget> create_render_target(
-        uint32_t width,
-        uint32_t height
-    ) override;
-    std::unique_ptr<engine::graphics::WindowRenderTarget> create_window_render_target(
-        Window& window
-    ) override;
-
-    std::unique_ptr<engine::graphics::Shader> create_shader(
-        const std::string_view& source,
-        ShaderStage stage,
-        const fs::path& source_path
-    ) override;
-
-    std::unique_ptr<engine::graphics::RenderingProgram> create_rendering_program(
-        engine::graphics::Shader& vertex, 
-        engine::graphics::Shader& fragment,
-        PrimitiveTopology primitive_topology
-    ) override;
-    std::unique_ptr<engine::graphics::ComputeProgram> create_compute_program(
-        engine::graphics::Shader& compute
-    ) override;
-
-    std::unique_ptr<Window> create_window(
-        uint32_t width,
-        uint32_t height,
-        const char* title
-    ) override;
-
-    void present(Window& window) override;
-
-private:
     // hidden window created to initialize OpenGL graphics device
     // this should be used to create all other windows so they can share resources
     // populated during init
     // this context cannot be deleted while this device is still alive
-    std::optional<GLContext> headless_context;
+    std::unique_ptr<GLContext> headless_context;
 
     // represents the OpenGL context that is currently actively bound
     // some resources (VertexArrays, Framebuffers, etc.) are context specific 
@@ -283,12 +261,15 @@ private:
     // gets the currently bound context
     GLContext& gl_get_context();
 
+    // gets the headless context
+    GLContext& gl_get_headless_context();
+
     // deletes the given context
     // if the given context is currently the one bound, binds the headless context in its place
     void gl_delete_context(GLContext& context);
 
-    // creates a GLContext and does whatever other bookeeping required 
-    GLContext gl_create_context(GLFWwindow* glfw_window);
+    // creates a GLContext and does whatever other bookkeeping required
+    std::unique_ptr<GLContext> gl_create_context(GLFWwindow* window);
 
     // gets the context state for whatever the currently bound context is
     GLContextState& gl_get_context_state();

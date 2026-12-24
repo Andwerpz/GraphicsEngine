@@ -3,13 +3,6 @@
 
 namespace engine::graphics::opengl {
 
-GLShader::GLShader(GLShader&& other) : 
-    engine::graphics::Shader(std::move(other)),
-    device(other.device),
-    handle(other.handle) {
-    other.handle = 0;
-}
-
 GLShader::~GLShader() {
     if(handle != 0) {
         device.gl_delete_shader(*this);

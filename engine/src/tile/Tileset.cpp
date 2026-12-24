@@ -413,7 +413,7 @@ Tileset Tileset::load(std::string_view addr) {
     const std::string file(addr);
 
     // read + parse
-    std::vector<std::byte> bytes = engine::asset::load_asset(addr);
+    std::vector<std::byte> bytes = engine::asset::Asset::load(addr);
     json j;
     try {
         const char* begin = reinterpret_cast<const char*>(bytes.data());

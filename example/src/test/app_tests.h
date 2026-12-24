@@ -22,22 +22,19 @@ inline void test_application() {
         engine::graphics::PrimitiveTopology::TriangleList
     );
 
-    auto cube_vertex_buffer = device.create_buffer(
-        sizeof(cube_vertices),
-        engine::graphics::BufferUsage::Vertex,
-        engine::graphics::BufferFrequency::Static,
-        cube_vertices
-    );
-    auto cube_normal_buffer = device.create_buffer(
-        sizeof(cube_normals),
-        engine::graphics::BufferUsage::Vertex,
-        engine::graphics::BufferFrequency::Static,
-        cube_normals
-    );
+    auto cube_vertex_buffer = device.create_buffer({
+        .size = sizeof(cube_vertices),
+        .usage = engine::graphics::BufferUsage::Vertex,
+        .frequency = engine::graphics::BufferFrequency::Static,
+    }, cube_vertices);
+    auto cube_normal_buffer = device.create_buffer({
+        .size = sizeof(cube_normals),
+        .usage = engine::graphics::BufferUsage::Vertex,
+        .frequency = engine::graphics::BufferFrequency::Static,
+    }, cube_normals);
     
-    auto window_render_target = device.create_window_render_target(*window);
     auto invocation = program->create_invocation(); 
-    invocation->bind_render_target(*window_render_target);
+    invocation->bind_render_target("color", window->get_color_surface());
     invocation->bind_vertex_attribute(
         "pos",
         *cube_vertex_buffer,
@@ -58,7 +55,7 @@ inline void test_application() {
     auto projection_token = invocation->get_uniform<glm::mat4>("camera.projection");
     auto view_token = invocation->get_uniform<glm::mat4>("camera.view");
 
-    dynamic_cast<engine::graphics::opengl::GLGraphicsDevice&>(device).gl_get_error();
+    device.poll_errors();
 
     bool mouse_pressed = false;
     float mouse_xpos, mouse_ypos;
@@ -131,11 +128,12 @@ inline void test_application() {
             );
             invocation->set_uniform(projection_token, projection);
             invocation->set_uniform(view_token, view);
+            invocation->clear(engine::graphics::ClearFlags::Color | engine::graphics::ClearFlags::Depth);
             invocation->draw(12);
 
             device.present(*window);
 
-            dynamic_cast<engine::graphics::opengl::GLGraphicsDevice&>(device).gl_get_error();
+            device.poll_errors();
         },
         std::chrono::milliseconds(1000 / 60)
     );

@@ -1,7 +1,11 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <glad/glad.h>
 #include <span>
+
+#include <engine/graphics/Texture.h>
+#include <engine/util/macro.h>
 
 namespace engine::graphics::opengl {
 
@@ -14,8 +18,8 @@ class GLFramebuffer {
     friend class GLGraphicsDevice;
 
 public:
-    GLFramebuffer(GLFramebuffer&&);
     ~GLFramebuffer();
+    NON_COPYABLE_NON_MOVABLE(GLFramebuffer);
 
     GLuint get_handle() {
         return handle;
@@ -25,15 +29,20 @@ public:
         return context;
     }
 
-    // binds a texture as the color attachment 'GL_COLOR_ATTACHMENT0 + index'
+    // binds a texture surface as the color attachment 'GL_COLOR_ATTACHMENT0 + index'
     void gl_bind_color_attachment(
         uint32_t index,
-        GLTexture& texture
+        TextureSurface surface
     );
 
     // binds a renderbuffer as the depth attachment 'GL_DEPTH_ATTACHMENT'
-    void gl_bind_depth_attachment(
+    void gl_bind_depth_renderbuffer(
         GLRenderbuffer& renderbuffer
+    );
+
+    // binds a texture surface as the depth attachment 'GL_DEPTH_ATTACHMENT'
+    void gl_bind_depth_texture(
+        TextureSurface surface
     );
 
     // establishes the fragment shader output -> framebuffer color attachment mapping
@@ -44,6 +53,10 @@ public:
     //   output2 -> GL_COLOR_ATTACHMENT1
     void gl_set_draw_buffers(std::initializer_list<GLenum> bufs);
     void gl_set_draw_buffers(std::span<GLenum> bufs);
+
+    // sets the buffer that operations like glReadPixels and glBlitFramebuffer operate on
+    // must be set to some color attachment with an underlying buffer attached or GL_NONE
+    void gl_set_read_buffer(GLenum buf);
 
     // returns true if is complete, false otherwise
     bool gl_is_complete();
@@ -56,9 +69,14 @@ private:
     ) : device(device), context(context), handle(handle) {}
 
     GLFramebuffer() = delete;
-    GLFramebuffer(const GLFramebuffer&) = delete;
-    GLFramebuffer& operator=(const GLFramebuffer&) = delete;
-    GLFramebuffer& operator=(GLFramebuffer&&) = delete;
+
+    void _gl_set_draw_buffers(size_t count, const GLenum* bufs);
+
+    // attaches a texture surface to this framebuffer
+    void gl_attach_texture(
+        GLenum attachment,
+        TextureSurface surface
+    );
 
     // the device that created this framebuffer
     GLGraphicsDevice& device;

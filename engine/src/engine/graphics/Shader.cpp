@@ -119,6 +119,9 @@ uint32_t calc_nr_locations(const ShaderType& type) {
             return t.cols * calc_nr_vector_locations(t.base_type, t.rows);
         }
         else if constexpr(std::is_same_v<T, ShaderArrayType>) {
+            if(t.dimension == 0) {
+                engine::util::throw_error("runtime array cannot be an interface variable");
+            }
             return t.dimension * calc_nr_locations(*t.base_type);
         }
         else {
@@ -208,7 +211,7 @@ std::string parse_spirv_string(const std::vector<uint32_t>& words, size_t start)
 // documentation of "OpType*"" instructions : 
 //   https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html#OpTypeBool
 std::map<uint32_t, ShaderType> parse_shader_types(const std::vector<SpirvInstruction>& instructions) {
-    constexpr bool debug = false;
+    constexpr bool debug = true;
     auto get_from_id = []<typename T>(uint32_t id, std::map<uint32_t, T>& id_map) -> T& {
         if(!id_map.contains(id)) {
             engine::util::throw_error("Tried to get with undeclared id : " + std::to_string(id));
@@ -381,22 +384,28 @@ std::map<uint32_t, ShaderType> parse_shader_types(const std::vector<SpirvInstruc
                 uint32_t sampled = instruction.words[7];
                 uint32_t image_format = instruction.words[8];
 
-                TextureDimension dimension;
+                ShaderImageDimension dimension;
                 switch(dim) {
                     case SpvDim1D:
-                        dimension = TextureDimension::D1;
+                        dimension = ShaderImageDimension::D1;
                         break;
                     case SpvDim2D:
-                        dimension = TextureDimension::D2;
+                        dimension = ShaderImageDimension::D2;
                         break;
                     case SpvDim3D:
-                        dimension = TextureDimension::D3;
+                        dimension = ShaderImageDimension::D3;
                         break;
                     case SpvDimCube:
-                        dimension = TextureDimension::Cube;
+                        dimension = ShaderImageDimension::Cube;
                         break;
                     default:
                         engine::util::throw_error("Unsupported SPIR-V texture dimension : " + std::string(get_image_dimension_string(dim)));
+                }
+                if(arrayed > 1) {
+                    engine::util::throw_error("SPIR-V image 'arrayed' value must be 0 or 1");
+                }
+                if(arrayed == 1 && dimension == ShaderImageDimension::D3) {
+                    engine::util::throw_error("3D texture arrays are not supported");
                 }
 
                 ShaderType& base_type = get_declared_type(sampled_type_id);
@@ -463,7 +472,16 @@ std::map<uint32_t, ShaderType> parse_shader_types(const std::vector<SpirvInstruc
             case SpvOpTypeRuntimeArray: {
                 // OpTypeRuntimeArray <id (Result)> <id (Element Type)> 
                 uint32_t id = instruction.words[1];
-                uint32_t element_type_id = instruction.words[2];
+                uint32_t base_type_id = instruction.words[2];
+
+                ShaderType& base_type = get_declared_type(base_type_id);
+                ShaderArrayType array_type(
+                    base_type,
+                    0
+                );
+                ShaderType type(array_type);
+                types.emplace(id, type);
+
                 if(debug) std::cout << "OpTypeRuntimeArray " << id << std::endl;
                 break;
             }
@@ -639,14 +657,23 @@ void print_block_variable(const ShaderBlockVariable& block, uint32_t indent = 0)
             static_cast<unsigned long long>(block.array_info.stride)
         );
         for(uint64_t i = 0; i < block.array_info.dimensions.size(); ++i) {
-            printf(
-                "    %sdimension %llu: %llu\n",
-                indentation.c_str(),
-                static_cast<unsigned long long>(i),
-                static_cast<unsigned long long>(
-                    block.array_info.dimensions[i]
-                )
-            );
+            if(block.array_info.dimensions[i] == 0) {
+                printf(
+                    "    %sdimension %llu: runtime\n",
+                    indentation.c_str(),
+                    static_cast<unsigned long long>(i)
+                );
+            }
+            else {
+                printf(
+                    "    %sdimension %llu: %llu\n",
+                    indentation.c_str(),
+                    static_cast<unsigned long long>(i),
+                    static_cast<unsigned long long>(
+                        block.array_info.dimensions[i]
+                    )
+                );
+            }
         }
     }
     if(!block.struct_info.members.empty()) {
@@ -665,13 +692,6 @@ void try_with_error(SpvReflectResult spv_result, const char* err_msg) {
     if(spv_result != SPV_REFLECT_RESULT_SUCCESS) {
         engine::util::throw_error(std::string(err_msg) + " : " + get_result_string(spv_result));
     }
-}
-
-Shader::Shader(Shader&& other) {
-    stage = other.stage;
-    source_code = std::move(other.source_code);
-    spirv_code = std::move(other.spirv_code);
-    interface = std::move(other.interface);
 }
 
 Shader::~Shader() = default;
@@ -782,6 +802,15 @@ void Shader::introspect() {
                     interface.add_resource({set, binding}, resource);
                     break;
                 }
+                case SPV_REFLECT_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC:
+                case SPV_REFLECT_DESCRIPTOR_TYPE_STORAGE_BUFFER: {
+                    // requires a buffer
+                    ShaderType type = get_shader_type(spv_resource->type_description);
+                    ShaderBlockVariable blockvar = get_block_variable(&spv_resource->block);
+                    ShaderResource resource = ShaderResource::create_storage_buffer(name, type, blockvar);
+                    interface.add_resource({set, binding}, resource);
+                    break;
+                }
                 case SPV_REFLECT_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER: {
                     // an image and a sampler combined into one
                     ShaderType type = get_shader_type(spv_resource->type_description);
@@ -827,6 +856,13 @@ void Shader::introspect() {
                     std::cout << "    type = " << to_string(resource.uniform_buffer.type) << "\n";
                     std::cout << "    blockvar :\n";
                     print_block_variable(resource.uniform_buffer.blockvar, 2);
+                    break;
+                }
+                case ShaderResourceType::StorageBuffer: {
+                    std::cout << "    resource_type = StorageBuffer" << "\n";
+                    std::cout << "    type = " << to_string(resource.storage_buffer.type) << "\n";
+                    std::cout << "    blockvar :\n";
+                    print_block_variable(resource.storage_buffer.blockvar, 2);
                     break;
                 }
                 case ShaderResourceType::SampledTexture: {

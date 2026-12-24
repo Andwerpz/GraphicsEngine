@@ -1,4 +1,5 @@
 #pragma once
+#include <engine/util/macro.h>
 
 namespace engine::graphics {
 
@@ -27,7 +28,7 @@ enum class SamplerAddressMode {
 
 class Sampler {
 public:
-    Sampler(Sampler&& other);
+    NON_COPYABLE_NON_MOVABLE(Sampler);
     virtual ~Sampler() = 0;
 
 protected:

@@ -1,9 +1,8 @@
 #pragma once
 #include <cstdint>
+#include <engine/util/macro.h>
 
 namespace engine::graphics {
-
-// a Buffer represents some contiguous memory on the GPU 
 
 enum class BufferUsage {
     Vertex,     // holding geometric primitive information
@@ -17,35 +16,34 @@ enum class BufferFrequency {
     Dynamic,    // contents may be changed between executions
 };
 
-class Buffer {
-public:
-    Buffer(Buffer&& other);
-    virtual ~Buffer() = 0;
-
-protected:
-    Buffer(uint64_t size, BufferUsage usage, BufferFrequency frequency);
-
+struct BufferDesc {
     // size of buffer in bytes
-    // buffer size is fixed after creation 
-    uint64_t size;
+    uint64_t size = 1;
 
     // what is this buffer meant to be used for
-    BufferUsage usage;
+    BufferUsage usage = BufferUsage::Storage;
 
     // how often is this buffer going to be updated from the CPU
-    BufferFrequency frequency;
+    BufferFrequency frequency = BufferFrequency::Static;
+};
 
+// a Buffer represents some contiguous memory on the GPU
+class Buffer {
 public:
+    NON_COPYABLE_NON_MOVABLE(Buffer);
+    virtual ~Buffer() = default;
+
+    BufferDesc get_desc() const {
+        return desc;
+    }
     uint64_t get_size() const {
-        return size;
+        return desc.size;
     }
-
     BufferUsage get_usage() const {
-        return usage;
+        return desc.usage;
     }
-
     BufferFrequency get_frequency() const {
-        return frequency;
+        return desc.frequency;
     }
 
     // replaces [offset, offset + size) in this buffer with data
@@ -63,6 +61,12 @@ public:
         uint64_t src_offset = 0,
         uint64_t dst_offset = 0
     ) = 0;
+
+protected:
+    Buffer(BufferDesc desc) : desc(desc) {}
+
+    // properties of this buffer
+    BufferDesc desc;
 };
 
 }

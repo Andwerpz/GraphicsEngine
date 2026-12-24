@@ -3,6 +3,7 @@
 #include <glad/glad.h>
 
 #include "../Buffer.h"
+#include <engine/util/macro.h>
 
 namespace engine::graphics::opengl {
 
@@ -12,8 +13,8 @@ class GLBuffer : public engine::graphics::Buffer {
     friend class GLGraphicsDevice;
 
 public:
-    GLBuffer(GLBuffer&&);
     ~GLBuffer() override;
+    NON_COPYABLE_NON_MOVABLE(GLBuffer);
 
     GLuint get_handle() const {
         return handle;
@@ -34,17 +35,12 @@ public:
 
 private:
     GLBuffer(
-        uint64_t size, 
-        BufferUsage usage,
-        BufferFrequency frequency,
+        BufferDesc desc,
         GLGraphicsDevice& device, 
         GLuint handle
     );
 
     GLBuffer() = delete;
-    GLBuffer(const GLBuffer&) = delete;
-    GLBuffer& operator=(const GLBuffer&) = delete;
-    GLBuffer& operator=(GLBuffer&&) = delete;
 
     // the device that created this buffer
     GLGraphicsDevice& device;

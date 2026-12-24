@@ -27,7 +27,7 @@ ShaderMatrixType::ShaderMatrixType(ShaderScalarType _base_type, uint32_t _rows, 
 
 ShaderImageType::ShaderImageType(
     SampledType _sampled_type,
-    TextureDimension _dimension,
+    ShaderImageDimension _dimension,
     bool _arrayed,
     bool _multisampled
 ) {
@@ -226,7 +226,10 @@ bool ShaderMatrixType::operator==(const ShaderMatrixType& other) const {
 }
 
 bool ShaderImageType::operator==(const ShaderImageType& other) const {
-    assert(false);
+    return sampled_type == other.sampled_type &&
+        dimension == other.dimension &&
+        arrayed == other.arrayed &&
+        multisampled == other.multisampled;
 }
 
 bool ShaderSampledImageType::operator==(const ShaderSampledImageType& other) const {
@@ -295,7 +298,26 @@ std::string to_string(const ShaderMatrixType& type) {
 }
 
 std::string to_string(const ShaderImageType& type) {
-    return "TODO";
+    std::string name;
+    switch(type.dimension) {
+        case ShaderImageDimension::D1:
+            name = "sampler1D";
+            break;
+        case ShaderImageDimension::D2:
+            name = "sampler2D";
+            break;
+        case ShaderImageDimension::D3:
+            name = "sampler3D";
+            break;
+        case ShaderImageDimension::Cube:
+            name = "samplerCube";
+            break;
+        default:
+            assert(false);
+    }
+    if(type.multisampled) name += "MS";
+    if(type.arrayed) name += "Array";
+    return name;
 }
 
 std::string to_string(const ShaderSampledImageType& type) {
@@ -303,6 +325,9 @@ std::string to_string(const ShaderSampledImageType& type) {
 }
 
 std::string to_string(const ShaderArrayType& type) {
+    if(type.dimension == 0) {
+        return to_string(*type.base_type) + "[]";
+    }
     return to_string(*type.base_type) + "[" + std::to_string(type.dimension) + "]";
 }
 

@@ -1,6 +1,6 @@
 #include <glm/glm.hpp>
 
-#include <engine/graphics/RenderTarget.h>
+#include <engine/graphics/Surface.h>
 #include <engine/graphics/GraphicsDevice.h>
 #include <engine/ui/UIContext.h>
 #include <engine/ui/UINode.h>
@@ -9,7 +9,7 @@ namespace engine::ui {
 
 UIContext::UIContext(
     engine::graphics::GraphicsDevice& device,
-    engine::graphics::RenderTarget& target
+    const engine::graphics::Surface& target
 ) :
     renderer(device, target),
     root(*this)

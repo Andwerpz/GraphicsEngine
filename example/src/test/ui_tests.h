@@ -28,11 +28,10 @@ inline void test_ui_renderer() {
     auto window = device.create_window(800, 600, "test window");
     uint32_t window_width = window->get_width();
     uint32_t window_height = window->get_height();
-    auto window_render_target = device.create_window_render_target(*window);
 
     engine::ui::UIRenderer ui_renderer(
         device,
-        *window_render_target
+        window->get_color_surface()
     );
 
     auto font = engine::asset::Font::load("res/font/Consolas-Regular.ttf", 48.0f);
@@ -43,9 +42,6 @@ inline void test_ui_renderer() {
     task_loop.add_periodic_task(
         "render_ui",
         [&]() -> void {
-            using namespace engine::graphics;
-            window_render_target->clear(ClearFlags::Color);
-
             auto draw_bordered_rect = [&ui_renderer](
                 float xoff, float yoff,
                 float width, float height
@@ -111,7 +107,7 @@ inline void test_ui_renderer() {
             ui_renderer.render();
 
             device.present(*window);
-            dynamic_cast<engine::graphics::opengl::GLGraphicsDevice&>(device).gl_get_error();
+            device.poll_errors();
         },
         std::chrono::milliseconds(1000 / 60)
     );
@@ -131,9 +127,8 @@ inline void test_ui_context() {
     auto window = device.create_window(800, 600, "test window");
     uint32_t window_width = window->get_width();
     uint32_t window_height = window->get_height();
-    auto window_render_target = device.create_window_render_target(*window);
 
-    engine::ui::UIContext ui_context(device, *window_render_target);
+    engine::ui::UIContext ui_context(device, window->get_color_surface());
     engine::ui::Container& root_node = ui_context.get_root();
 
     engine::app::Application application;
@@ -145,14 +140,11 @@ inline void test_ui_context() {
     task_loop.add_periodic_task(
         "render_ui",
         [&]() -> void {
-            using namespace engine::graphics;
-            window_render_target->clear(ClearFlags::Color);
-
             ui_context.update();
             ui_context.render();
 
             device.present(*window);
-            dynamic_cast<engine::graphics::opengl::GLGraphicsDevice&>(device).gl_get_error();
+            device.poll_errors();
         },
         std::chrono::milliseconds(1000 / 120)
     );
@@ -160,14 +152,12 @@ inline void test_ui_context() {
     // sanat dubey
     
         auto texture_image = engine::asset::Image::load("res/test/image/sanat.png");
-        auto texture = device.create_texture(
-            engine::graphics::TextureDimension::D2,
-            engine::graphics::TextureFormat::RGBA32F,
-            texture_image.get_width(),
-            texture_image.get_height(),
-            1,  // depth
-            1   // mip levels
-        );
+        auto texture = device.create_texture({
+            .dim = engine::graphics::TextureDimension::D2,
+            .format = engine::graphics::TextureFormat::RGBA32F,
+            .width = texture_image.get_width(),
+            .height = texture_image.get_height(),
+        });
         texture->upload_image(texture_image);
 
         // auto font = engine::asset::Font::load("engine://res/font/consolas.ttf", 12);
@@ -209,24 +199,21 @@ inline void test_ui_context() {
         //     engine::graphics::PrimitiveTopology::TriangleList
         // );
 
-        // auto cube_vertex_buffer = device.create_buffer(
-        //     sizeof(cube_vertices),
-        //     engine::graphics::BufferUsage::Vertex,
-        //     engine::graphics::BufferFrequency::Static,
-        //     cube_vertices
-        // );
-        // auto cube_normal_buffer = device.create_buffer(
-        //     sizeof(cube_normals),
-        //     engine::graphics::BufferUsage::Vertex,
-        //     engine::graphics::BufferFrequency::Static,
-        //     cube_normals
-        // );
-        // auto cube_uv_buffer = device.create_buffer(
-        //     sizeof(cube_uvs),
-        //     engine::graphics::BufferUsage::Vertex,
-        //     engine::graphics::BufferFrequency::Static,
-        //     cube_uvs
-        // );
+        // auto cube_vertex_buffer = device.create_buffer({
+        //     .size = sizeof(cube_vertices),
+        //     .usage = engine::graphics::BufferUsage::Vertex,
+        //     .frequency = engine::graphics::BufferFrequency::Static,
+        // }, cube_vertices);
+        // auto cube_normal_buffer = device.create_buffer({
+        //     .size = sizeof(cube_normals),
+        //     .usage = engine::graphics::BufferUsage::Vertex,
+        //     .frequency = engine::graphics::BufferFrequency::Static,
+        // }, cube_normals);
+        // auto cube_uv_buffer = device.create_buffer({
+        //     .size = sizeof(cube_uvs),
+        //     .usage = engine::graphics::BufferUsage::Vertex,
+        //     .frequency = engine::graphics::BufferFrequency::Static,
+        // }, cube_uvs);
 
         // auto sampler = device.create_sampler();
 
@@ -345,9 +332,7 @@ inline void test_ui_context() {
         // auto cube_projection = cube_invocation->get_uniform<glm::mat4>("camera.projection");
         // auto cube_view = cube_invocation->get_uniform<glm::mat4>("camera.view");
 
-        // skybox_invocation->do_clear_color(false);
         // skybox_invocation->do_clear_depth(true);
-        // cube_invocation->do_clear_color(false);
         // cube_invocation->do_clear_depth(true);
 
         // task_loop.add_periodic_task(
@@ -539,11 +524,12 @@ inline void test_ui_context() {
 
         constexpr int tex_w = 48;
         constexpr int tex_h = 32;
-        room->albedo = device.create_texture(
-            engine::graphics::TextureDimension::D2,
-            engine::graphics::TextureFormat::RGBA32F,
-            tex_w, tex_h, 1, 1
-        );
+        room->albedo = device.create_texture({
+            .dim = engine::graphics::TextureDimension::D2,
+            .format = engine::graphics::TextureFormat::RGBA32F,
+            .width = tex_w,
+            .height = tex_h,
+        });
         float texels[tex_w * tex_h * 4];
         for(int y = 0; y < tex_h; y++) {
             for(int x = 0; x < tex_w; x++) {

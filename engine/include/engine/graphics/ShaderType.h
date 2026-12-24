@@ -6,8 +6,6 @@
 #include <string>
 #include <memory>
 
-#include "Texture.h"
-
 namespace engine::graphics {
 
 enum class ShaderScalarType {
@@ -48,16 +46,24 @@ struct ShaderMatrixType {
     bool operator==(const ShaderMatrixType& other) const;
 };
 
+// dimensionality of a shader image
+enum class ShaderImageDimension {
+    D1,
+    D2,
+    D3,
+    Cube,
+};
+
 struct ShaderImageType {
     using SampledType = std::variant<ShaderScalarType, ShaderVoidType>;
     SampledType sampled_type;
-    TextureDimension dimension;
+    ShaderImageDimension dimension;
     bool arrayed;
     bool multisampled;
 
     ShaderImageType(
         SampledType sampled_type,
-        TextureDimension dimension,
+        ShaderImageDimension dimension,
         bool arrayed,
         bool multisampled
     );
@@ -77,6 +83,8 @@ struct ShaderSampledImageType {
 
 struct ShaderArrayType {
     std::unique_ptr<ShaderType> base_type;
+
+    // a dimension of 0 indicates that it is only known at runtime
     uint32_t dimension;
 
     ShaderArrayType(ShaderType base_type, uint32_t dimension);

@@ -5,10 +5,6 @@
 
 namespace engine::graphics {
 
-Program::Program(Program&& other) {
-    interface = std::move(other.interface);
-}
-
 Program::Program(std::vector<Shader*> shaders) {
     assert(shaders.size() > 0);
     for(Shader* s : shaders) {
@@ -30,10 +26,6 @@ uint32_t Program::get_output_location_extent() {
 }
 
 
-RenderingProgram::RenderingProgram(RenderingProgram&& other) : Program(std::move(other)) {
-    primitive_topology = other.primitive_topology;
-}
-
 RenderingProgram::RenderingProgram(
     Shader& vertex,
     Shader& fragment,
@@ -42,10 +34,6 @@ RenderingProgram::RenderingProgram(
     primitive_topology = _primitive_topology;
 }
 
-
-ComputeProgram::ComputeProgram(ComputeProgram&& other) : Program(std::move(other)) {
-    // do nothing
-}
 
 ComputeProgram::ComputeProgram(Shader& compute) : Program({&compute}) {
     // do nothing

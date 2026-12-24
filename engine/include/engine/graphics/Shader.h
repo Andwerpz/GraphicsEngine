@@ -3,6 +3,7 @@
 #include <vector>
 #include <cstdint>
 #include <memory>
+#include <engine/util/macro.h>
 
 #include "ShaderInterface.h"
 
@@ -19,7 +20,7 @@ enum class ShaderStage {
 
 class Shader {
 public: 
-    Shader(Shader&& other);
+    NON_COPYABLE_NON_MOVABLE(Shader);
     virtual ~Shader() = 0;
 
 protected:

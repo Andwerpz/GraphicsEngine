@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "../Shader.h"
+#include <engine/util/macro.h>
 
 namespace engine::graphics::opengl {
 
@@ -16,8 +17,8 @@ class GLShader : public engine::graphics::Shader {
     using ShaderStage = engine::graphics::ShaderStage;
 
 public:
-    GLShader(GLShader&&);
     ~GLShader();
+    NON_COPYABLE_NON_MOVABLE(GLShader);
 
     GLuint get_handle() {
         return handle;
@@ -33,9 +34,6 @@ private:
     );
 
     GLShader() = delete;
-    GLShader(const GLShader&) = delete;
-    GLShader& operator=(const GLShader&) = delete;
-    GLShader& operator=(GLShader&&) = delete;
 
     // the device that created this shader
     GLGraphicsDevice& device;

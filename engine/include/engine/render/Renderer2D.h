@@ -1,14 +1,15 @@
 #pragma once
+#include <functional>
 #include <stack>
 
 #include <engine/util/macro.h>
 #include <engine/math/Rect.h>
 
 #include <engine/graphics/GraphicsDevice.h>
-#include <engine/graphics/RenderTarget.h>
 #include <engine/graphics/Program.h>
 #include <engine/graphics/ProgramInvocation.h>
 #include <engine/graphics/Shader.h>
+#include <engine/graphics/Surface.h>
 #include <engine/graphics/Texture.h>
 #include <engine/graphics/Sampler.h>
 #include <engine/graphics/Buffer.h>
@@ -18,13 +19,11 @@
 
 namespace engine::render {
 
-// Renderer2D is meant to render stuff to a given RenderTarget
-// it is assumed that the provided RenderTarget only has a color buffer in attachment 0
-
+// a Renderer2D renders to a given Surface
 // for basic rendering, Renderer2D provides some basic primitives such as axis aligned quads
 
 // to allow the user to perform arbitrary shading, we let the user pass in custom fragment shaders
-// that are compatible with the vertex shaders provided by Renderer2D and the bound RenderTarget
+// that are compatible with the vertex shaders provided by Renderer2D and the bound Surface
 // essentially, Renderer2D decides what pixels get rendered to, the user decides how to color the pixels
 
 // a Material encapsulates a fragment shader + what is supposed to be bound to that fragment shader
@@ -33,22 +32,22 @@ namespace engine::render {
 // for even more arbitrary rendering, like if you want to do:
 // - rendering to intermediate buffers
 // - taking in the current color buffer so far as a texture
-// you will need to define a custom rendering pass. 
-// it should take in a Texture representing the current output buffer and a RenderTarget to render to.
+// you will need to define a custom rendering pass.
+// it should take in a Texture representing the current output buffer and a Surface to render to.
+// the pass is responsible for the contents of that surface, including clearing it when it does not overwrite every pixel that will be copied back.
 // since custom rendering passes can be doing anything, they will not be batched.
 
 
 // TODO actually implement arbitrary shading on top of primitives
 
-// TODO currently, we pass in the entire background texture and render target to a custom pass
-//   consider making a version of the custom pass where we only pass in a view of the texture and render target
+// TODO currently, we pass in the entire background texture and surface to a custom pass
+//   consider making a version of the custom pass where we only pass in a view of the texture and surface
 //   this is so that custom pass implementations do not need to worry about offsetting themselves
 
 class Renderer2D {
     using Rect2 = engine::math::Rect2;
     using GraphicsDevice = engine::graphics::GraphicsDevice;
-    using RenderTarget = engine::graphics::RenderTarget;
-    using TextureRenderTarget = engine::graphics::TextureRenderTarget;
+    using Surface = engine::graphics::Surface;
     using RenderingProgram = engine::graphics::RenderingProgram;
     using RenderingProgramInvocation = engine::graphics::RenderingProgramInvocation;
     using Buffer = engine::graphics::Buffer;
@@ -57,12 +56,12 @@ class Renderer2D {
 
 public:
     // represents an arbitrary rendering pass done by the user
-    // we pass in a Texture representing the current color buffer, and a RenderTarget to render to
-    using CustomPass = std::function<void(Texture&, RenderTarget&)>;
+    // we pass in a Texture representing the current color buffer, and a Surface to render to
+    using CustomPass = std::function<void(Texture&, const Surface&)>;
 
     Renderer2D(
         GraphicsDevice& device,
-        RenderTarget& target
+        const Surface& target
     );
     NON_COPYABLE_NON_MOVABLE(Renderer2D);
     virtual ~Renderer2D() = default;
@@ -147,8 +146,8 @@ protected:
     // underlying graphics device used for rendering
     GraphicsDevice& device;
 
-    // target to render to
-    RenderTarget& target;
+    // surface to render to
+    std::unique_ptr<Surface> target;
 
     // clip rectangle stack
     std::stack<Rect2> clip_stack;
@@ -193,21 +192,16 @@ protected:
     std::unique_ptr<Texture> default_texture;   // 1x1 white texture
     std::unique_ptr<Sampler> default_sampler;   // linear sampler, clamp to edge
 
-    // render target that is used for compositing
+    // texture that is composited into before blitting to target
     std::unique_ptr<Texture> compositing_texture;
-    std::unique_ptr<TextureRenderTarget> compositing_target;
 
-    // program that just renders compositing texture to the target
-    std::unique_ptr<RenderingProgram> compositing_program;
-    std::unique_ptr<RenderingProgramInvocation> compositing_to_target;
-
-    // custom passes are given scratch_target to render to
-    // scratch_texture rendered back to the compositing target so that we can enforce clipping
+    // texture rendered to by custom passes
+    // custom passes are responsible for clearing the scratch texture
     std::unique_ptr<Texture> scratch_texture;
-    std::unique_ptr<TextureRenderTarget> scratch_target;
 
-    // program to copy from scratch to compositing
-    std::unique_ptr<RenderingProgram> scratch_program;
+    // program that renders a full texture onto a target
+    std::unique_ptr<RenderingProgram> fullscreen_program;
+    std::unique_ptr<RenderingProgramInvocation> compositing_to_target;
     std::unique_ptr<RenderingProgramInvocation> scratch_to_compositing;
 };
 

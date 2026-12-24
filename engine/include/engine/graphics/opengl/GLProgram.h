@@ -3,6 +3,7 @@
 #include <glad/glad.h>
 
 #include "../Program.h"
+#include <engine/util/macro.h>
 #include "../Shader.h"
 #include "../ProgramInvocation.h"
 
@@ -23,8 +24,8 @@ class GLRenderingProgram : public engine::graphics::RenderingProgram {
     using Shader = engine::graphics::Shader;
 
 public:
-    GLRenderingProgram(GLRenderingProgram&&);
     ~GLRenderingProgram() override;
+    NON_COPYABLE_NON_MOVABLE(GLRenderingProgram);
 
     GLuint get_handle() {
         return handle;
@@ -42,9 +43,6 @@ private:
     );
 
     GLRenderingProgram() = delete;
-    GLRenderingProgram(const GLRenderingProgram&) = delete;
-    GLRenderingProgram& operator=(const GLRenderingProgram&) = delete;
-    GLRenderingProgram& operator=(GLRenderingProgram&&) = delete;
 
     // the device that created this program
     GLGraphicsDevice& device;
@@ -58,8 +56,8 @@ class GLComputeProgram : public engine::graphics::ComputeProgram {
     friend class GLGraphicsDevice;
 
 public:
-    GLComputeProgram(GLComputeProgram&&);
     ~GLComputeProgram() override;
+    NON_COPYABLE_NON_MOVABLE(GLComputeProgram);
 
     GLuint get_handle() {
         return handle;
@@ -75,9 +73,6 @@ private:
     );
 
     GLComputeProgram() = delete;
-    GLComputeProgram(const GLComputeProgram&) = delete;
-    GLComputeProgram& operator=(const GLComputeProgram&) = delete;
-    GLComputeProgram& operator=(GLComputeProgram&&) = delete;
 
     // the device that created this program
     GLGraphicsDevice& device;

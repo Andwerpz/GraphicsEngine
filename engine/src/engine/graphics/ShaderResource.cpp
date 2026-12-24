@@ -49,8 +49,9 @@ bool ShaderBlockVariable::operator==(const ShaderBlockVariable& other) const {
     for(int i = 0; i < struct_info.members.size(); i++) {
         if(!(struct_info.members[i] == other.struct_info.members[i])) return false;
     }
-    if(array_info.stride == other.array_info.stride) return false;
-    for(int i = 0; i < array_info.dimensions.size(); i++) {
+    if(array_info.stride != other.array_info.stride) return false;
+    if(array_info.dimensions.size() != other.array_info.dimensions.size()) return false;
+    for(size_t i = 0; i < array_info.dimensions.size(); i++) {
         if(array_info.dimensions[i] != other.array_info.dimensions[i]) return false;
     }
     return true;
@@ -72,6 +73,22 @@ ShaderResource::UniformBuffer::UniformBuffer(
     // do nothing
 }
 
+ShaderResource::StorageBuffer::StorageBuffer() :
+    type(ShaderVoidType()),
+    blockvar()
+{
+    // do nothing
+}
+
+ShaderResource::StorageBuffer::StorageBuffer(
+    ShaderType type,
+    ShaderBlockVariable blockvar
+) : type(type),
+    blockvar(blockvar)
+{
+    // do nothing
+}
+
 ShaderResource::SampledTexture::SampledTexture(
     ShaderImageType image_type
 ) : image_type(image_type)
@@ -80,7 +97,7 @@ ShaderResource::SampledTexture::SampledTexture(
 }
 
 ShaderResource::SampledTexture::SampledTexture() :
-    image_type(ShaderVoidType(), TextureDimension::D2, false, false)
+    image_type(ShaderVoidType(), ShaderImageDimension::D2, false, false)
 {
     // do nothing
 }
@@ -95,6 +112,18 @@ ShaderResource ShaderResource::create_uniform_buffer(
     res.base_type = ShaderResourceType::UniformBuffer;
     res.name = name;
     res.uniform_buffer = UniformBuffer(type, blockvar);
+    return res;
+}
+
+ShaderResource ShaderResource::create_storage_buffer(
+    std::string name,
+    ShaderType type,
+    ShaderBlockVariable blockvar
+) {
+    ShaderResource res;
+    res.base_type = ShaderResourceType::StorageBuffer;
+    res.name = name;
+    res.storage_buffer = StorageBuffer(type, blockvar);
     return res;
 }
 
@@ -117,6 +146,11 @@ bool ShaderResource::operator==(const ShaderResource& other) const {
         case ShaderResourceType::UniformBuffer: {
             if(!(uniform_buffer.type == other.uniform_buffer.type)) return false;
             if(!(uniform_buffer.blockvar == other.uniform_buffer.blockvar)) return false;
+            break;
+        }
+        case ShaderResourceType::StorageBuffer: {
+            if(!(storage_buffer.type == other.storage_buffer.type)) return false;
+            if(!(storage_buffer.blockvar == other.storage_buffer.blockvar)) return false;
             break;
         }
         case ShaderResourceType::SampledTexture: {

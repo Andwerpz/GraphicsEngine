@@ -118,7 +118,7 @@ std::vector<std::vector<Pixel>> decode_bitmap(const FT_Bitmap& bitmap) {
 
 Font Font::load(std::string_view addr, float font_size) {
     // load bytes
-    std::vector<std::byte> data = load_asset(addr);
+    std::vector<std::byte> data = Asset::load(addr);
 
     // initialize FreeType
     FT_Library library;

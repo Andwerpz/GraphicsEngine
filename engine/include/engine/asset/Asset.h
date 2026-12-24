@@ -37,6 +37,17 @@ public:
         return address.value();
     }
 
+    // helpers to load assets
+    // currently, an asset address can either be in the engine namespace or in the filesystem
+    // engine addresses have prefix "engine://"
+    static constexpr std::string_view engine_prefix = "engine://";
+
+    // returns true if the given asset exists
+    static bool exists(std::string_view addr);
+
+    // loads the data corresponding to the given address
+    static std::vector<std::byte> load(std::string_view addr);
+
 private:
     inline static std::atomic<AssetID> next_asset_id{1};
 
@@ -49,10 +60,5 @@ private:
     // address used to load this asset
     std::optional<std::string> address;
 };
-
-// disambiguates an asset address 
-// if the address starts with "engine://", tries to load from embedded resources
-// otherwise interprets address as filepath and loads from the filesystem
-std::vector<std::byte> load_asset(std::string_view addr);
 
 }

@@ -95,12 +95,195 @@ GLGraphicsDevice::GLGraphicsDevice() {
     std::cout << "OpenGL Version : " << glGetString(GL_VERSION) << std::endl;
 
     // set active context to hidden window
-    headless_context.emplace(gl_create_context(glfw_window));
+    headless_context = gl_create_context(glfw_window);
     gl_reset_context();
 
     glEnable(GL_DEBUG_OUTPUT);
     glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
     glDebugMessageCallback(gl_debug_callback, nullptr);
+}
+
+// -- EXTERNAL API --
+std::unique_ptr<engine::graphics::Buffer> GLGraphicsDevice::create_buffer(
+    BufferDesc desc,
+    const void* data
+) {
+    return gl_create_buffer(desc, data);
+}
+
+std::unique_ptr<engine::graphics::Texture> GLGraphicsDevice::create_texture(
+    TextureDesc desc
+) {
+    return gl_create_texture(desc);
+}
+
+std::unique_ptr<engine::graphics::Sampler> GLGraphicsDevice::create_sampler(
+    SamplerFilter min_filter,
+    SamplerFilter mag_filter,
+    SamplerMipmapFilter mipmap_filter,
+    SamplerAddressMode address_u,
+    SamplerAddressMode address_v,
+    SamplerAddressMode address_w
+) {
+    return gl_create_sampler(
+        min_filter,
+        mag_filter,
+        mipmap_filter,
+        address_u,
+        address_v,
+        address_w
+    );
+}
+
+std::unique_ptr<engine::graphics::RenderingProgram> GLGraphicsDevice::create_rendering_program(
+    engine::graphics::Shader& _vertex, 
+    engine::graphics::Shader& _fragment,
+    PrimitiveTopology primitive_topology
+) {
+    if(!dynamic_cast<engine::graphics::opengl::GLShader*>(&_vertex)) {
+        engine::util::throw_error("create_rendering_program vertex shader needs to be a GLShader");
+    }
+    if(!dynamic_cast<engine::graphics::opengl::GLShader*>(&_fragment)) {
+        engine::util::throw_error("create_rendering_program fragment shader needs to be a GLShader");
+    }
+    engine::graphics::opengl::GLShader& vertex = dynamic_cast<engine::graphics::opengl::GLShader&>(_vertex);
+    engine::graphics::opengl::GLShader& fragment = dynamic_cast<engine::graphics::opengl::GLShader&>(_fragment);
+    assert(&vertex.device == this);
+    assert(&fragment.device == this);
+
+    using ShaderStage = engine::graphics::ShaderStage;
+    if(vertex.get_stage() != ShaderStage::Vertex) {
+        engine::util::throw_error("create_rendering_program vertex shader should be stage Vertex");
+    }
+    if(fragment.get_stage() != ShaderStage::Fragment) {
+        engine::util::throw_error("create_rendering_program fragment shader should be stage Fragment");
+    }
+
+    // create a GPU program
+    return gl_create_rendering_program(
+        vertex,
+        fragment,
+        primitive_topology
+    );
+}
+
+std::unique_ptr<engine::graphics::ComputeProgram> GLGraphicsDevice::create_compute_program(
+    engine::graphics::Shader& _compute
+) {
+    // TODO
+}
+
+std::unique_ptr<engine::graphics::Shader> GLGraphicsDevice::create_shader(
+    const std::string_view& source_code,
+    ShaderStage stage,
+    const fs::path& source_path
+) {
+    // determine shaderc kind
+    shaderc_shader_kind sc_kind;
+    switch(stage) {
+        case ShaderStage::Vertex:
+            sc_kind = shaderc_glsl_vertex_shader;
+            break;
+        case ShaderStage::Fragment:
+            sc_kind = shaderc_glsl_fragment_shader;
+            break;
+        case ShaderStage::Compute:
+            sc_kind = shaderc_glsl_compute_shader;
+            break;
+        default:
+            assert(false);
+    }
+
+    // create a compiler
+    shaderc_compiler_t sc_compiler = shaderc_compiler_initialize();
+    if(!sc_compiler) {
+        engine::util::throw_error("Failed to initialize shaderc");
+    }
+
+    // compile into SPIR-V
+    shaderc_compile_options_t sc_options = shaderc_compile_options_initialize();
+    shaderc_compile_options_set_target_env(
+        sc_options,
+        shaderc_target_env_opengl,
+        shaderc_env_version_opengl_4_5
+    );
+    shaderc_compile_options_set_target_spirv(
+        sc_options,
+        shaderc_spirv_version_1_0
+    );
+
+    shaderc_compilation_result_t sc_result = shaderc_compile_into_spv(
+        sc_compiler,
+        source_code.data(),
+        source_code.size(),
+        sc_kind,
+        source_path.string().c_str(),
+        "main",
+        sc_options
+    );
+    shaderc_compile_options_release(sc_options);
+
+    if(shaderc_result_get_compilation_status(sc_result) != shaderc_compilation_status_success) {
+        std::string error = shaderc_result_get_error_message(sc_result);
+        shaderc_result_release(sc_result);
+        shaderc_compiler_release(sc_compiler);
+        engine::util::throw_error("Shader compilation failed : \n" + error);
+    }
+
+    // copy SPIR-V 
+    const char* spirv = shaderc_result_get_bytes(sc_result);
+    size_t spirv_size = shaderc_result_get_length(sc_result);
+    assert(spirv_size % 4 == 0);    // spirv should always be castable to a uint32_t*
+    std::vector<uint32_t> spirv_code;
+    spirv_code.assign((uint32_t*) spirv, (uint32_t*) spirv + spirv_size / sizeof(uint32_t));
+
+    shaderc_result_release(sc_result);
+    shaderc_compiler_release(sc_compiler);
+
+    // create shader
+    return gl_create_shader(
+        stage,
+        std::string(source_code),
+        spirv_code
+    );
+}
+
+std::unique_ptr<engine::graphics::Window> GLGraphicsDevice::create_window(
+    uint32_t width,
+    uint32_t height,
+    const char* title
+) {
+    glfwWindowHint(GLFW_CONTEXT_CREATION_API, GLFW_NATIVE_CONTEXT_API);
+    glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_API);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
+    GLFWwindow* glfw_window = glfwCreateWindow(
+        width,
+        height,
+        title,
+        nullptr,
+        headless_context->get_glfw_window()
+    );
+    if(glfw_window == nullptr) {
+        glfwTerminate();
+        engine::util::throw_error("Failed to create GLFW window");
+    }
+    glfwShowWindow(glfw_window);
+
+    return std::unique_ptr<GLWindow>(new GLWindow(*this, glfw_window));
+}
+
+void GLGraphicsDevice::present(Window& window) {
+    assert(dynamic_cast<GLWindow*>(&window) != nullptr);
+    GLWindow& gl_window = dynamic_cast<GLWindow&>(window);
+    gl_set_context(gl_window.get_context());
+    gl_window.swap_buffers();
+}
+
+void GLGraphicsDevice::poll_errors() {
+    gl_get_error();
 }
 
 // -- UTILS --
@@ -170,6 +353,8 @@ GLenum GLGraphicsDevice::gl_draw_mode(PrimitiveTopology primitive_topology) {
 
 GLenum GLGraphicsDevice::gl_index_type(IndexFormat format) {
     switch(format) {
+        case IndexFormat::UInt8:
+            return GL_UNSIGNED_BYTE;
         case IndexFormat::UInt16:
             return GL_UNSIGNED_SHORT;
         case IndexFormat::UInt32:
@@ -182,10 +367,12 @@ GLenum GLGraphicsDevice::gl_index_type(IndexFormat format) {
 
 uint64_t GLGraphicsDevice::gl_index_type_size(IndexFormat format) {
     switch(format) {
+        case IndexFormat::UInt8:
+            return 1;
         case IndexFormat::UInt16:
             return 2;
         case IndexFormat::UInt32:
-            return 3;
+            return 4;
         default:
             assert(false);
             return 0;
@@ -249,89 +436,12 @@ void GLGraphicsDevice::gl_get_error() {
     }
 }
 
-// -- CONTEXT MANAGEMENT --
-void GLGraphicsDevice::gl_reset_context() {
-    assert(headless_context.has_value());
-    gl_set_context(headless_context.value());
-}
-
-void GLGraphicsDevice::gl_set_context(GLContext& context) {
-    assert(context.get_glfw_window() != nullptr);
-    assert(&context.device == this);
-
-    // see if we can skip setting context
-    if(bound_context == &context) {
-        assert(glfwGetCurrentContext() == context.get_glfw_window());
-        return;
-    }
-
-    // set context
-    glfwMakeContextCurrent(context.get_glfw_window());
-    bound_context = &context;
-}
-
-GLContext& GLGraphicsDevice::gl_get_context() {
-    assert(bound_context != nullptr);
-    return *bound_context;
-}
-
-void GLGraphicsDevice::gl_delete_context(GLContext& context) {
-    assert(&context.device == this);
-    if(gl_get_context() == context) {
-        gl_reset_context();
-    }
-    assert(gl_get_context() != context);
-
-    GLFWwindow* glfw_window = context.get_glfw_window();
-    assert(context_state.contains(glfw_window));
-    context_state.erase(glfw_window);
-    glfwDestroyWindow(glfw_window);
-}
-
-GLContext GLGraphicsDevice::gl_create_context(GLFWwindow* glfw_window) {
-    // need to make new context current to grab capabilities
-    GLFWwindow* old_glfw_window = nullptr;
-    if(bound_context != nullptr) {
-        old_glfw_window = bound_context->get_glfw_window();
-    }
-    glfwMakeContextCurrent(glfw_window);
-
-    // build context state
-    assert(!context_state.contains(glfw_window));
-    GLContextState state;
-    glGetIntegerv(GL_MAX_UNIFORM_BUFFER_BINDINGS, &state.MAX_UNIFORM_BUFFER_BINDINGS);
-    glGetIntegerv(GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS, &state.MAX_STORAGE_BUFFER_BINDINGS);
-    glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &state.MAX_TEXTURE_BINDINGS);
-    state.bound_uniform_buffers.resize(state.MAX_UNIFORM_BUFFER_BINDINGS, std::nullopt);
-    state.bound_storage_buffers.resize(state.MAX_STORAGE_BUFFER_BINDINGS, std::nullopt);
-    state.bound_textures.resize(state.MAX_TEXTURE_BINDINGS, std::nullopt);
-    state.bound_samplers.resize(state.MAX_TEXTURE_BINDINGS, std::nullopt);
-    context_state.emplace(glfw_window, state);
-
-    // re-bind originally bound context
-    if(old_glfw_window != nullptr) {
-        glfwMakeContextCurrent(old_glfw_window);
-    }
-
-    std::cout << "CREATE CONTEXT : " << (uint64_t) glfw_window << std::endl;
-    return std::move(GLContext(*this, glfw_window));
-}
-
-GLGraphicsDevice::GLContextState& GLGraphicsDevice::gl_get_context_state() {
-    assert(bound_context != nullptr);
-    GLFWwindow* glfw_window = bound_context->get_glfw_window();
-    assert(context_state.contains(glfw_window));
-    return context_state.at(glfw_window);
-}
-
 // -- RESOURCES --
-GLBuffer GLGraphicsDevice::gl_create_buffer(        
-    uint64_t size, 
-    BufferUsage usage,
-    BufferFrequency frequency,
+std::unique_ptr<GLBuffer> GLGraphicsDevice::gl_create_buffer(
+    BufferDesc desc,
     const void* data
 ) {
-    if(size == 0) {
+    if(desc.size == 0) {
         engine::util::throw_error("Buffer size must be non-zero");
     }
 
@@ -342,7 +452,7 @@ GLBuffer GLGraphicsDevice::gl_create_buffer(
     
     // allocate storage
     GLbitfield flags = 0;
-    switch(frequency) {
+    switch(desc.frequency) {
         case BufferFrequency::Static:
             break;
         case BufferFrequency::Dynamic:
@@ -351,85 +461,75 @@ GLBuffer GLGraphicsDevice::gl_create_buffer(
         default:
             assert(false);
     }
-    assert(size > 0);
-    glNamedBufferStorage(handle, size, data, flags);
+    assert(desc.size > 0);
+    glNamedBufferStorage(handle, desc.size, data, flags);
 
-    GLBuffer buf(size, usage, frequency, *this, handle);
-    return buf;
+    return std::unique_ptr<GLBuffer>(new GLBuffer(desc, *this, handle));
 }
 
-GLTexture GLGraphicsDevice::gl_create_texture(
-    TextureDimension type, 
-    TextureFormat format, 
-    uint32_t width, 
-    uint32_t height, 
-    uint32_t depth, 
-    uint32_t mip_levels
-) {
-    if(width == 0 || height == 0 || depth == 0) {
-        engine::util::throw_error("Texture dimensions must be non-zero");
-    }
-    if(mip_levels == 0) {
-        engine::util::throw_error("Texture mip_levels must be non-zero");
-    }
+std::unique_ptr<GLTexture> GLGraphicsDevice::gl_create_texture(TextureDesc desc) {
+    // pre-check so that we don't create a texture that is immediately destroyed
+    desc.check();
 
-    switch(type) {
-        case TextureDimension::D1:
-            if(height != 1 || depth != 1) {
-                engine::util::throw_error("1D Texture needs to have unit height and depth");
-            }
-            break;
-        case TextureDimension::D2:
-            if(depth != 1) {
-                engine::util::throw_error("2D Texture needs to have unit depth");
-            }
-            break;
-        case TextureDimension::D3:
-            break;
-        case TextureDimension::Cube:
-            if(depth != 1) {
-                engine::util::throw_error("Cubemap Texture needs to have unit depth");
-            }
-            break;
-        default:
-            assert(false);
-    }
-
-    // create texture + allocate storage
+    // create gl texture
     gl_reset_context();
-    GLuint handle;
-    GLint gl_internal_format = GLGraphicsDevice::gl_internal_format(format);
-    switch(type) {
-        case TextureDimension::D1:
-            glCreateTextures(GL_TEXTURE_1D, 1, &handle);
-            glTextureStorage1D(handle, mip_levels, gl_internal_format, width);
-            break;
+    GLuint handle = 0;
+    GLint gl_internal_format = GLGraphicsDevice::gl_internal_format(desc.format);
+    bool is_array = desc.array_size > 0;
+    switch(desc.dim) {
         case TextureDimension::D2:
-            glCreateTextures(GL_TEXTURE_2D, 1, &handle);
-            glTextureStorage2D(handle, mip_levels, gl_internal_format, width, height);
+            if(desc.cube && is_array) {
+                glCreateTextures(GL_TEXTURE_CUBE_MAP_ARRAY, 1, &handle);
+                glTextureStorage3D(
+                    handle, desc.mip_levels, gl_internal_format,
+                    desc.width, desc.height, desc.array_size * 6
+                );
+            }
+            else if(desc.cube) {
+                glCreateTextures(GL_TEXTURE_CUBE_MAP, 1, &handle);
+                glTextureStorage2D(
+                    handle, desc.mip_levels, gl_internal_format,
+                    desc.width, desc.height
+                );
+            }
+            else if(is_array) {
+                glCreateTextures(GL_TEXTURE_2D_ARRAY, 1, &handle);
+                glTextureStorage3D(
+                    handle, desc.mip_levels, gl_internal_format,
+                    desc.width, desc.height, desc.array_size
+                );
+            }
+            else {
+                glCreateTextures(GL_TEXTURE_2D, 1, &handle);
+                glTextureStorage2D(
+                    handle, desc.mip_levels, gl_internal_format,
+                    desc.width, desc.height
+                );
+            }
             break;
+        
         case TextureDimension::D3:
             glCreateTextures(GL_TEXTURE_3D, 1, &handle);
-            glTextureStorage3D(handle, mip_levels, gl_internal_format, width, height, depth);
+            glTextureStorage3D(
+                handle, desc.mip_levels, gl_internal_format,
+                desc.width, desc.height, desc.depth
+            );
             break;
-        case TextureDimension::Cube:
-            glCreateTextures(GL_TEXTURE_CUBE_MAP, 1, &handle);
-            glTextureStorage2D(handle, mip_levels, gl_internal_format, width, height);
-            break;
+
         default:
-            assert(false);
+            engine::util::throw_error("unrecognized texture dimension");
     }
 
-    GLTexture tex(
-        type, format, 
-        width, height, depth,
-        mip_levels,
-        *this, handle
-    );
-    return tex;
+    try {
+        return std::unique_ptr<GLTexture>(new GLTexture(desc, *this, handle));
+    }
+    catch(...) {
+        glDeleteTextures(1, &handle);
+        throw;
+    }
 }
 
-GLSampler GLGraphicsDevice::gl_create_sampler(
+std::unique_ptr<GLSampler> GLGraphicsDevice::gl_create_sampler(
     SamplerFilter min_filter,
     SamplerFilter mag_filter,
     SamplerMipmapFilter mipmap_filter,
@@ -518,7 +618,7 @@ GLSampler GLGraphicsDevice::gl_create_sampler(
     glSamplerParameteri(handle, GL_TEXTURE_WRAP_T, gl_address_mode(address_v));
     glSamplerParameteri(handle, GL_TEXTURE_WRAP_R, gl_address_mode(address_w));
 
-    GLSampler sampler(
+    return std::unique_ptr<GLSampler>(new GLSampler(
         min_filter,
         mag_filter,
         mipmap_filter,
@@ -526,11 +626,10 @@ GLSampler GLGraphicsDevice::gl_create_sampler(
         address_v,
         address_w,
         *this, handle
-    );
-    return sampler;
+    ));
 }
 
-GLRenderbuffer GLGraphicsDevice::gl_create_renderbuffer(
+std::unique_ptr<GLRenderbuffer> GLGraphicsDevice::gl_create_renderbuffer(
     TextureFormat format,
     uint32_t width,
     uint32_t height
@@ -549,15 +648,14 @@ GLRenderbuffer GLGraphicsDevice::gl_create_renderbuffer(
         height
     );
 
-    GLRenderbuffer rb(
+    return std::unique_ptr<GLRenderbuffer>(new GLRenderbuffer(
         format,
         width, height,
         *this, handle
-    );
-    return rb;
+    ));
 }
 
-GLShader GLGraphicsDevice::gl_create_shader(
+std::unique_ptr<GLShader> GLGraphicsDevice::gl_create_shader(
     ShaderStage stage, 
     std::string source_code,
     std::vector<uint32_t> spirv_code
@@ -603,16 +701,15 @@ GLShader GLGraphicsDevice::gl_create_shader(
         engine::util::throw_error("SPIR-V shader compilation failed :\n" + log);
     }
 
-    GLShader shader(
+    return std::unique_ptr<GLShader>(new GLShader(
         stage,
         source_code,
         spirv_code,
         *this, handle
-    );
-    return shader;
+    ));
 }
 
-GLRenderingProgram GLGraphicsDevice::gl_create_rendering_program(
+std::unique_ptr<GLRenderingProgram> GLGraphicsDevice::gl_create_rendering_program(
     GLShader& vertex_shader, 
     GLShader& fragment_shader, 
     PrimitiveTopology primitive_topology
@@ -644,17 +741,16 @@ GLRenderingProgram GLGraphicsDevice::gl_create_rendering_program(
         engine::util::throw_error("Graphics program linking failed :\n" + log);
     }
 
-    GLRenderingProgram program(
+    return std::unique_ptr<GLRenderingProgram>(new GLRenderingProgram(
         vertex_shader,
         fragment_shader,
         primitive_topology,
         *this,
         handle
-    );
-    return program;
+    ));
 }
 
-GLComputeProgram GLGraphicsDevice::gl_create_compute_program(
+std::unique_ptr<GLComputeProgram> GLGraphicsDevice::gl_create_compute_program(
     GLShader& compute_shader
 ) {
     if(compute_shader.get_stage() != ShaderStage::Compute) {
@@ -680,38 +776,35 @@ GLComputeProgram GLGraphicsDevice::gl_create_compute_program(
         engine::util::throw_error("Compute program linking failed :\n" + log);
     }
 
-    GLComputeProgram program(
+    return std::unique_ptr<GLComputeProgram>(new GLComputeProgram(
         compute_shader,
         *this, handle
-    );
-    return program;
+    ));
 }
 
-GLVertexArray GLGraphicsDevice::gl_create_vertex_array(GLContext& context) {
+std::unique_ptr<GLVertexArray> GLGraphicsDevice::gl_create_vertex_array(GLContext& context) {
     // create vertex array 
     gl_set_context(context);
     GLuint handle;
     glCreateVertexArrays(1, &handle);
 
-    GLVertexArray va(*this, *bound_context, handle);
-    return va;
+    return std::unique_ptr<GLVertexArray>(new GLVertexArray(*this, *bound_context, handle));
 }
 
-GLFramebuffer GLGraphicsDevice::gl_create_framebuffer(GLContext& context) {
+std::unique_ptr<GLFramebuffer> GLGraphicsDevice::gl_create_framebuffer(GLContext& context) {
     // create framebuffer
     gl_set_context(context);
     GLuint handle;
     glCreateFramebuffers(1, &handle);
 
-    GLFramebuffer fb(*this, *bound_context, handle);
-    return fb;
+    return std::unique_ptr<GLFramebuffer>(new GLFramebuffer(*this, *bound_context, handle));
 }
 
-GLFramebuffer GLGraphicsDevice::gl_create_window_framebuffer(
+std::unique_ptr<GLFramebuffer> GLGraphicsDevice::gl_create_window_framebuffer(
     GLWindow& window
 ) {
     // rendering to framebuffer 0 renders to the window in the bound context
-    return GLFramebuffer(*this, window.get_context(), 0);
+    return std::unique_ptr<GLFramebuffer>(new GLFramebuffer(*this, window.get_context(), 0));
 }
 
 
@@ -1046,231 +1139,85 @@ void GLGraphicsDevice::gl_dispatch(
     assert(false);
 }
 
-
-// -- EXTERNAL API --
-std::unique_ptr<engine::graphics::Buffer> GLGraphicsDevice::create_buffer(
-    uint64_t size, 
-    BufferUsage usage,
-    BufferFrequency frequency,
-    const void* data
-) {
-    return std::make_unique<GLBuffer>(std::move(gl_create_buffer(
-        size, 
-        usage,
-        frequency,
-        data
-    )));
+// -- CONTEXT MANAGEMENT --
+void GLGraphicsDevice::gl_reset_context() {
+    assert(headless_context);
+    gl_set_context(*headless_context);
 }
 
-std::unique_ptr<engine::graphics::Texture> GLGraphicsDevice::create_texture(
-    TextureDimension type, 
-    TextureFormat format, 
-    uint32_t width, 
-    uint32_t height, 
-    uint32_t depth, 
-    uint32_t mip_levels
-) {
-    return std::make_unique<GLTexture>(std::move(gl_create_texture(
-        type,
-        format,
-        width,
-        height,
-        depth,
-        mip_levels
-    )));
-}
+void GLGraphicsDevice::gl_set_context(GLContext& context) {
+    assert(context.get_glfw_window() != nullptr);
+    assert(&context.device == this);
 
-std::unique_ptr<engine::graphics::Sampler> GLGraphicsDevice::create_sampler(
-    SamplerFilter min_filter,
-    SamplerFilter mag_filter,
-    SamplerMipmapFilter mipmap_filter,
-    SamplerAddressMode address_u,
-    SamplerAddressMode address_v,
-    SamplerAddressMode address_w
-) {
-    return std::make_unique<GLSampler>(std::move(gl_create_sampler(
-        min_filter,
-        mag_filter,
-        mipmap_filter,
-        address_u,
-        address_v,
-        address_w
-    )));
-}
-
-std::unique_ptr<engine::graphics::TextureRenderTarget> GLGraphicsDevice::create_render_target(
-    uint32_t width,
-    uint32_t height
-) {
-    return std::make_unique<GLTextureRenderTarget>(std::move(GLTextureRenderTarget(
-        width,
-        height,
-        *this,
-        gl_create_framebuffer(headless_context.value())
-    )));
-}
-
-std::unique_ptr<engine::graphics::WindowRenderTarget> GLGraphicsDevice::create_window_render_target(
-    Window& window
-) {
-    assert(dynamic_cast<GLWindow*>(&window) != nullptr);
-    GLWindow& gl_window = dynamic_cast<GLWindow&>(window);
-    auto retval = std::make_unique<GLWindowRenderTarget>(std::move(GLWindowRenderTarget(
-        *this,
-        gl_window
-    )));
-    retval->validate();
-    return retval;
-}
-
-std::unique_ptr<engine::graphics::RenderingProgram> GLGraphicsDevice::create_rendering_program(
-    engine::graphics::Shader& _vertex, 
-    engine::graphics::Shader& _fragment,
-    PrimitiveTopology primitive_topology
-) {
-    if(!dynamic_cast<engine::graphics::opengl::GLShader*>(&_vertex)) {
-        engine::util::throw_error("create_rendering_program vertex shader needs to be a GLShader");
-    }
-    if(!dynamic_cast<engine::graphics::opengl::GLShader*>(&_fragment)) {
-        engine::util::throw_error("create_rendering_program fragment shader needs to be a GLShader");
-    }
-    engine::graphics::opengl::GLShader& vertex = dynamic_cast<engine::graphics::opengl::GLShader&>(_vertex);
-    engine::graphics::opengl::GLShader& fragment = dynamic_cast<engine::graphics::opengl::GLShader&>(_fragment);
-    assert(&vertex.device == this);
-    assert(&fragment.device == this);
-
-    using ShaderStage = engine::graphics::ShaderStage;
-    if(vertex.get_stage() != ShaderStage::Vertex) {
-        engine::util::throw_error("create_rendering_program vertex shader should be stage Vertex");
-    }
-    if(fragment.get_stage() != ShaderStage::Fragment) {
-        engine::util::throw_error("create_rendering_program fragment shader should be stage Fragment");
+    // see if we can skip setting context
+    if(bound_context == &context) {
+        assert(glfwGetCurrentContext() == context.get_glfw_window());
+        return;
     }
 
-    // create a GPU program
-    return std::make_unique<GLRenderingProgram>(std::move(gl_create_rendering_program(
-        vertex,
-        fragment,
-        primitive_topology
-    )));
+    // set context
+    glfwMakeContextCurrent(context.get_glfw_window());
+    bound_context = &context;
 }
 
-std::unique_ptr<engine::graphics::ComputeProgram> GLGraphicsDevice::create_compute_program(
-    engine::graphics::Shader& _compute
-) {
-    // TODO
+GLContext& GLGraphicsDevice::gl_get_context() {
+    assert(bound_context != nullptr);
+    return *bound_context;
 }
 
-std::unique_ptr<engine::graphics::Shader> GLGraphicsDevice::create_shader(
-    const std::string_view& source_code,
-    ShaderStage stage,
-    const fs::path& source_path
-) {
-    // determine shaderc kind
-    shaderc_shader_kind sc_kind;
-    switch(stage) {
-        case ShaderStage::Vertex:
-            sc_kind = shaderc_glsl_vertex_shader;
-            break;
-        case ShaderStage::Fragment:
-            sc_kind = shaderc_glsl_fragment_shader;
-            break;
-        case ShaderStage::Compute:
-            sc_kind = shaderc_glsl_compute_shader;
-            break;
-        default:
-            assert(false);
-    }
-
-    // create a compiler
-    shaderc_compiler_t sc_compiler = shaderc_compiler_initialize();
-    if(!sc_compiler) {
-        engine::util::throw_error("Failed to initialize shaderc");
-    }
-
-    // compile into SPIR-V
-    shaderc_compile_options_t sc_options = shaderc_compile_options_initialize();
-    shaderc_compile_options_set_target_env(
-        sc_options,
-        shaderc_target_env_opengl,
-        shaderc_env_version_opengl_4_5
-    );
-    shaderc_compile_options_set_target_spirv(
-        sc_options,
-        shaderc_spirv_version_1_0
-    );
-
-    shaderc_compilation_result_t sc_result = shaderc_compile_into_spv(
-        sc_compiler,
-        source_code.data(),
-        source_code.size(),
-        sc_kind,
-        source_path.string().c_str(),
-        "main",
-        sc_options
-    );
-    shaderc_compile_options_release(sc_options);
-
-    if(shaderc_result_get_compilation_status(sc_result) != shaderc_compilation_status_success) {
-        std::string error = shaderc_result_get_error_message(sc_result);
-        shaderc_result_release(sc_result);
-        shaderc_compiler_release(sc_compiler);
-        engine::util::throw_error("Shader compilation failed : \n" + error);
-    }
-
-    // copy SPIR-V 
-    const char* spirv = shaderc_result_get_bytes(sc_result);
-    size_t spirv_size = shaderc_result_get_length(sc_result);
-    assert(spirv_size % 4 == 0);    // spirv should always be castable to a uint32_t*
-    std::vector<uint32_t> spirv_code;
-    spirv_code.assign((uint32_t*) spirv, (uint32_t*) spirv + spirv_size / sizeof(uint32_t));
-
-    shaderc_result_release(sc_result);
-    shaderc_compiler_release(sc_compiler);
-
-    // create shader
-    return std::make_unique<GLShader>(std::move(gl_create_shader(
-        stage,
-        std::string(source_code),
-        spirv_code
-    )));
+GLContext& GLGraphicsDevice::gl_get_headless_context() {
+    assert(headless_context);
+    return *headless_context;
 }
 
-std::unique_ptr<engine::graphics::Window> GLGraphicsDevice::create_window(
-    uint32_t width,
-    uint32_t height,
-    const char* title
-) {
-    glfwWindowHint(GLFW_CONTEXT_CREATION_API, GLFW_NATIVE_CONTEXT_API);
-    glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_API);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
-    GLFWwindow* glfw_window = glfwCreateWindow(
-        width,
-        height,
-        title,
-        nullptr,
-        headless_context->get_glfw_window()
-    );
-    if(glfw_window == nullptr) {
-        glfwTerminate();
-        engine::util::throw_error("Failed to create GLFW window");
+void GLGraphicsDevice::gl_delete_context(GLContext& context) {
+    assert(&context.device == this);
+    if(gl_get_context() == context) {
+        gl_reset_context();
     }
-    glfwShowWindow(glfw_window);
+    assert(gl_get_context() != context);
 
-    return std::make_unique<GLWindow>(std::move(GLWindow(
-        *this,
-        std::move(gl_create_context(glfw_window))
-    )));
+    GLFWwindow* glfw_window = context.get_glfw_window();
+    assert(context_state.contains(glfw_window));
+    context_state.erase(glfw_window);
+    glfwDestroyWindow(glfw_window);
 }
 
-void GLGraphicsDevice::present(Window& window) {
-    assert(dynamic_cast<GLWindow*>(&window) != nullptr);
-    GLWindow& gl_window = dynamic_cast<GLWindow&>(window);
-    gl_set_context(gl_window.get_context());
-    gl_window.swap_buffers();
+std::unique_ptr<GLContext> GLGraphicsDevice::gl_create_context(GLFWwindow* glfw_window) {
+    // need to make new context current to grab capabilities
+    GLFWwindow* old_glfw_window = nullptr;
+    if(bound_context != nullptr) {
+        old_glfw_window = bound_context->get_glfw_window();
+    }
+    glfwMakeContextCurrent(glfw_window);
+
+    // build context state
+    assert(!context_state.contains(glfw_window));
+    GLContextState state;
+    glGetIntegerv(GL_MAX_UNIFORM_BUFFER_BINDINGS, &state.MAX_UNIFORM_BUFFER_BINDINGS);
+    glGetIntegerv(GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS, &state.MAX_STORAGE_BUFFER_BINDINGS);
+    glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &state.MAX_TEXTURE_BINDINGS);
+    state.bound_uniform_buffers.resize(state.MAX_UNIFORM_BUFFER_BINDINGS, std::nullopt);
+    state.bound_storage_buffers.resize(state.MAX_STORAGE_BUFFER_BINDINGS, std::nullopt);
+    state.bound_textures.resize(state.MAX_TEXTURE_BINDINGS, std::nullopt);
+    state.bound_samplers.resize(state.MAX_TEXTURE_BINDINGS, std::nullopt);
+    context_state.emplace(glfw_window, state);
+
+    // re-bind originally bound context
+    if(old_glfw_window != nullptr) {
+        glfwMakeContextCurrent(old_glfw_window);
+    }
+
+    std::cout << "CREATE CONTEXT : " << (uint64_t) glfw_window << std::endl;
+
+    return std::unique_ptr<GLContext>(new GLContext(*this, glfw_window));
+}
+
+GLGraphicsDevice::GLContextState& GLGraphicsDevice::gl_get_context_state() {
+    assert(bound_context != nullptr);
+    GLFWwindow* glfw_window = bound_context->get_glfw_window();
+    assert(context_state.contains(glfw_window));
+    return context_state.at(glfw_window);
 }
 
 }

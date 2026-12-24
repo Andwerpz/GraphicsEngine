@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include <engine/util/macro.h>
 #include "Shader.h"
 
 namespace engine::graphics {
@@ -11,7 +12,7 @@ class ComputeProgramInvocation;
 
 class Program {
 public:
-	Program(Program&&);
+	NON_COPYABLE_NON_MOVABLE(Program);
 	virtual ~Program() = 0;
 
 protected:
@@ -47,7 +48,7 @@ enum class PrimitiveTopology {
 
 class RenderingProgram : public Program {
 public:
-	RenderingProgram(RenderingProgram&&);
+	NON_COPYABLE_NON_MOVABLE(RenderingProgram);
 
 protected:
 	RenderingProgram(
@@ -71,7 +72,7 @@ public:
 
 class ComputeProgram : public Program {
 public:
-	ComputeProgram(ComputeProgram&&);
+	NON_COPYABLE_NON_MOVABLE(ComputeProgram);
 
 protected:
 	ComputeProgram(Shader& compute);

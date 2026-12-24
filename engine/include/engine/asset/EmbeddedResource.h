@@ -12,6 +12,7 @@ struct EmbeddedResource {
     size_t size = 0;
     explicit operator bool() const { return data != nullptr; }
     static EmbeddedResource load(std::string_view path);
+    static bool exists(std::string_view path);
 };
 
 }

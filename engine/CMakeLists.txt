@@ -73,6 +73,7 @@ add_library(engine STATIC
     ${ENGINE_SOURCES}
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/glad/src/glad.c
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/spirv_reflect/spirv_reflect.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/cgltf/cgltf.c
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb/stb_image.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb/stb_image_write.cpp
 )
@@ -81,6 +82,7 @@ add_library(engine STATIC
 target_include_directories(engine
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/third_party/spirv_reflect
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/cgltf
         ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb
         ${CMAKE_CURRENT_SOURCE_DIR}/third_party/json
     PUBLIC

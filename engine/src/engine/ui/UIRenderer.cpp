@@ -16,15 +16,15 @@ namespace engine::ui {
 
 UIRenderer::UIRenderer(
     GraphicsDevice& device,
-    RenderTarget& target
+    const Surface& target
 ) : engine::render::Renderer2D(device, target) {
     using namespace engine::graphics;
     uint32_t width = target.get_width();
     uint32_t height = target.get_height();
 
     auto create_program = [&](const std::string& name) -> std::unique_ptr<RenderingProgram> {
-        auto vertex_source = engine::asset::load_asset("engine://res/ui/" + name + ".vert");
-        auto fragment_source = engine::asset::load_asset("engine://res/ui/" + name + ".frag");
+        auto vertex_source = engine::asset::Asset::load("engine://res/ui/" + name + ".vert");
+        auto fragment_source = engine::asset::Asset::load("engine://res/ui/" + name + ".frag");
         auto vertex_shader = device.create_shader(
             std::string_view((char*) vertex_source.data(), vertex_source.size()),
             ShaderStage::Vertex
@@ -41,30 +41,26 @@ UIRenderer::UIRenderer(
 
     // blur
     {
-        blur_texture = device.create_texture(
-            TextureDimension::D2,
-            TextureFormat::RGBA32F,
-            width, height, 1, 1
-        );
-        blur_target = device.create_render_target(width, height);
-        blur_target->bind_texture(0, *blur_texture);
-        blur_target->validate();
+        blur_texture = device.create_texture({
+            .dim = TextureDimension::D2,
+            .format = TextureFormat::RGBA32F,
+            .width = width,
+            .height = height,
+        });
 
         blur_program = create_program("blur");
         
         // compositing texture -> blur texture
         blur_invocation_horizontal = blur_program->create_invocation();
-        blur_invocation_horizontal->bind_render_target(*blur_target);
-        blur_invocation_horizontal->bind_sampled_texture("albedo", *compositing_texture, *default_sampler);
+        blur_invocation_horizontal->bind_render_target("color", blur_texture->surface());
         blur_invocation_horizontal->set_uniform("settings.is_vertical", 0);
-        blur_invocation_horizontal->do_clear_color(true);
+        blur_invocation_horizontal->do_depth_testing(false);
 
         // blur texture -> compositing texture
         blur_invocation_vertical = blur_program->create_invocation();
-        blur_invocation_vertical->bind_render_target(*compositing_target);
         blur_invocation_vertical->bind_sampled_texture("albedo", *blur_texture, *default_sampler);
         blur_invocation_vertical->set_uniform("settings.is_vertical", 1);
-        blur_invocation_vertical->do_clear_color(false);
+        blur_invocation_vertical->do_depth_testing(false);
         blur_invocation_vertical->do_clipping(true);
     }
 }
@@ -79,13 +75,12 @@ void UIRenderer::draw_image_rect(
     // get/cache texture
     uint64_t asset_id = image.get_asset_id();
     if(!asset_textures.contains(asset_id)) {
-        auto texture = device.create_texture(
-            engine::graphics::TextureDimension::D2,
-            engine::graphics::TextureFormat::RGBA32F,
-            image.get_width(),
-            image.get_height(),
-            1, 1
-        );
+        auto texture = device.create_texture({
+            .dim = engine::graphics::TextureDimension::D2,
+            .format = engine::graphics::TextureFormat::RGBA32F,
+            .width = image.get_width(),
+            .height = image.get_height(),
+        });
         texture->upload_image(image);
         asset_textures.emplace(asset_id, std::move(texture));
     }
@@ -178,14 +173,12 @@ void UIRenderer::draw_text(
     Image& atlas = font.get_atlas();
     uint64_t asset_id = atlas.get_asset_id();
     if(!asset_textures.contains(asset_id)) {
-        auto texture = device.create_texture(
-            engine::graphics::TextureDimension::D2,
-            engine::graphics::TextureFormat::RGBA32F,
-            atlas.get_width(),
-            atlas.get_height(),
-            1,
-            1
-        );
+        auto texture = device.create_texture({
+            .dim = engine::graphics::TextureDimension::D2,
+            .format = engine::graphics::TextureFormat::RGBA32F,
+            .width = atlas.get_width(),
+            .height = atlas.get_height(),
+        });
         texture->upload_image(atlas);
         asset_textures.emplace(asset_id, std::move(texture));
     }
@@ -231,8 +224,8 @@ void UIRenderer::draw_text(
 void UIRenderer::draw_blur(Rect2 rect, uint32_t sigma) {
     rect.pos += get_origin();
 
-    auto blur_pass = [this, rect, sigma](Texture& background, RenderTarget& pass_target) -> void {
-        glm::vec2 target_size = {target.get_width(), target.get_height()};
+    auto blur_pass = [this, rect, sigma](Texture& background, const Surface& pass_target) -> void {
+        glm::vec2 target_size = {target->get_width(), target->get_height()};
         glm::vec2 uv_pos = rect.pos / target_size;
         glm::vec2 uv_dim = rect.dim / target_size;
 
@@ -241,10 +234,11 @@ void UIRenderer::draw_blur(Rect2 rect, uint32_t sigma) {
         blur_invocation_horizontal->set_uniform<glm::vec2>("settings.pos", uv_pos);
         blur_invocation_horizontal->set_uniform<glm::vec2>("settings.dim", uv_dim);
         blur_invocation_horizontal->set_uniform<int>("settings.sigma", sigma);
+        blur_invocation_horizontal->clear(engine::graphics::ClearFlags::Color);
         blur_invocation_horizontal->draw(1);
 
         // blur texture -> pass_target
-        blur_invocation_vertical->bind_render_target(pass_target);
+        blur_invocation_vertical->bind_render_target("color", pass_target);
         blur_invocation_vertical->set_uniform<glm::vec2>("settings.pos", uv_pos);
         blur_invocation_vertical->set_uniform<glm::vec2>("settings.dim", uv_dim);
         blur_invocation_vertical->set_uniform<int>("settings.sigma", sigma);

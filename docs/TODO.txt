@@ -10,6 +10,9 @@ uhh, list of things to do
 - better shadows
 
 -- ENGINE FEATURES --
+- handle OS window events
+  - resizing
+  - closing
 - context menu
 - 3D mesh asset
 - 3D level editor

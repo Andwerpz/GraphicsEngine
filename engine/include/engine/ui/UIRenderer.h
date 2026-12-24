@@ -9,7 +9,6 @@
 #include <engine/math/Rect.h>
 
 #include <engine/graphics/GraphicsDevice.h>
-#include <engine/graphics/RenderTarget.h>
 #include <engine/graphics/Program.h>
 #include <engine/graphics/ProgramInvocation.h>
 #include <engine/graphics/Shader.h>
@@ -32,8 +31,7 @@ namespace engine::ui {
 class UIRenderer : public engine::render::Renderer2D {
     using Rect2 = engine::math::Rect2;
     using GraphicsDevice = engine::graphics::GraphicsDevice;
-    using RenderTarget = engine::graphics::RenderTarget;
-    using TextureRenderTarget = engine::graphics::TextureRenderTarget;
+    using Surface = engine::graphics::Surface;
     using RenderingProgram = engine::graphics::RenderingProgram;
     using RenderingProgramInvocation = engine::graphics::RenderingProgramInvocation;
     using Buffer = engine::graphics::Buffer;
@@ -45,7 +43,7 @@ class UIRenderer : public engine::render::Renderer2D {
 public:
     UIRenderer(
         GraphicsDevice& device,
-        RenderTarget& target
+        const Surface& target
     );
     NON_COPYABLE_NON_MOVABLE(UIRenderer);
 
@@ -97,7 +95,6 @@ private:
     std::unique_ptr<RenderingProgramInvocation> blur_invocation_horizontal;
     std::unique_ptr<RenderingProgramInvocation> blur_invocation_vertical;
     std::unique_ptr<Texture> blur_texture;
-    std::unique_ptr<TextureRenderTarget> blur_target;
 };
 
 }

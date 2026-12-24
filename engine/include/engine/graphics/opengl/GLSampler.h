@@ -4,6 +4,7 @@
 #include <glad/glad.h>
 
 #include "../Sampler.h"
+#include <engine/util/macro.h>
 
 namespace engine::graphics::opengl {
 
@@ -16,8 +17,8 @@ class GLSampler : public engine::graphics::Sampler {
     using SamplerAddressMode = engine::graphics::SamplerAddressMode;
 
 public:
-    GLSampler(GLSampler&&);
     ~GLSampler();
+    NON_COPYABLE_NON_MOVABLE(GLSampler);
 
     GLuint get_handle() const {
         return handle;
@@ -36,9 +37,6 @@ private:
     );
 
     GLSampler() = delete;
-    GLSampler(const GLSampler&) = delete;
-    GLSampler& operator=(const GLSampler&) = delete;
-    GLSampler& operator=(GLSampler&&) = delete;
 
     // the device that created this texture
     GLGraphicsDevice& device;

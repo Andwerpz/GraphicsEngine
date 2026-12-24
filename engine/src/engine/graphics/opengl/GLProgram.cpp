@@ -5,11 +5,6 @@
 
 namespace engine::graphics::opengl {
 
-GLRenderingProgram::GLRenderingProgram(GLRenderingProgram&& other) :
-engine::graphics::RenderingProgram(std::move(other)), device(other.device), handle(other.handle) {
-    other.handle = 0;
-}
-
 GLRenderingProgram::~GLRenderingProgram() {
     if(handle != 0) {
         device.gl_delete_rendering_program(*this);
@@ -32,11 +27,6 @@ std::unique_ptr<engine::graphics::RenderingProgramInvocation> GLRenderingProgram
     );
 }
 
-
-GLComputeProgram::GLComputeProgram(GLComputeProgram&& other) :
-engine::graphics::ComputeProgram(std::move(other)), device(other.device), handle(other.handle) {
-    other.handle = 0;
-}
 
 GLComputeProgram::~GLComputeProgram() {
     if(handle != 0) {

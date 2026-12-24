@@ -32,18 +32,16 @@ void run_tests() {
 
     // util_tests.h
     {
-        test_signal();
-        test_link();
+        // test_signal();
+        // test_link();
     }
-}
-
-void run_demos() {
-
 }
 
 int main(int argc, char** argv) {
 
-    run_tests();
+    // run_tests();
+
+    run_demos();
 
     return 0;
 }

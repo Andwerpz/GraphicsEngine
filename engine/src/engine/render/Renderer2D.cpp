@@ -1,4 +1,5 @@
 #include <engine/render/Renderer2D.h>
+#include <engine/graphics/Window.h>
 #include <engine/util/error.h>
 #include <engine/asset/EmbeddedResource.h>
 
@@ -14,9 +15,9 @@ namespace engine::render {
 
 Renderer2D::Renderer2D(
     GraphicsDevice& device,
-    RenderTarget& target
+    const Surface& target
 ) : device(device),
-    target(target)
+    target(target.clone())
 {
     reset();
 
@@ -25,11 +26,12 @@ Renderer2D::Renderer2D(
     uint32_t height = target.get_height();
 
     {
-        default_texture = device.create_texture(
-            TextureDimension::D2,
-            TextureFormat::RGBA32F,
-            1, 1, 1, 1
-        );
+        default_texture = device.create_texture({
+            .dim = TextureDimension::D2,
+            .format = TextureFormat::RGBA32F,
+            .width = 1,
+            .height = 1,
+        });
         float data[4] = {1.0f, 1.0f, 1.0f, 1.0f};
         default_texture->upload_data(data);
 
@@ -44,8 +46,8 @@ Renderer2D::Renderer2D(
     }
 
     auto create_program = [&](const std::string& name) -> std::unique_ptr<RenderingProgram> {
-        auto vertex_source = engine::asset::load_asset("engine://res/render/renderer2d/" + name + ".vert");
-        auto fragment_source = engine::asset::load_asset("engine://res/render/renderer2d/" + name + ".frag");
+        auto vertex_source = engine::asset::Asset::load("engine://res/render/renderer2d/" + name + ".vert");
+        auto fragment_source = engine::asset::Asset::load("engine://res/render/renderer2d/" + name + ".frag");
         auto vertex_shader = device.create_shader(
             std::string_view((char*) vertex_source.data(), vertex_source.size()),
             ShaderStage::Vertex
@@ -60,36 +62,36 @@ Renderer2D::Renderer2D(
         );
     };
 
+    fullscreen_program = create_program("fullscreen");
+
     // compositing
     {
-        compositing_texture = device.create_texture(
-            TextureDimension::D2,
-            TextureFormat::RGBA32F,
-            width, height, 1, 1
-        );
-        compositing_target = device.create_render_target(width, height);
-        compositing_target->bind_texture(0, *compositing_texture);
-        compositing_target->validate();
+        compositing_texture = device.create_texture({
+            .dim = TextureDimension::D2,
+            .format = TextureFormat::RGBA32F,
+            .width = width,
+            .height = height,
+        });
 
-        compositing_program = create_program("fullscreen");
-        compositing_to_target = compositing_program->create_invocation();
-        compositing_to_target->bind_render_target(target);
+        compositing_to_target = fullscreen_program->create_invocation();
         compositing_to_target->bind_sampled_texture(
             "albedo", *compositing_texture, *default_sampler
         );
+        compositing_to_target->bind_render_target("color", *this->target);
+        compositing_to_target->do_depth_testing(false);
     }
 
     // quads
     {
-        quad_instance_buffer = device.create_buffer(
-            QUAD_BUFFER_SIZE,
-            BufferUsage::Vertex,
-            BufferFrequency::Dynamic
-        );
+        quad_instance_buffer = device.create_buffer({
+            .size = QUAD_BUFFER_SIZE,
+            .usage = BufferUsage::Vertex,
+            .frequency = BufferFrequency::Dynamic,
+        });
 
         quad_program = create_program("quad");
         quad_drawer = quad_program->create_invocation();
-        quad_drawer->bind_render_target(*compositing_target);
+        quad_drawer->bind_render_target("color", compositing_texture->surface());
         quad_drawer->bind_vertex_attribute(
             "model",
             *quad_instance_buffer,
@@ -123,31 +125,25 @@ Renderer2D::Renderer2D(
         quad_drawer->set_uniform<glm::mat4>("camera.projection", projection);
 
         // TODO set alpha blending mode
-        quad_drawer->do_clear_depth(false);
         quad_drawer->do_depth_testing(false);
-        quad_drawer->do_clear_color(false);
         quad_drawer->do_clipping(true);
     }
 
     // scratch
     {
-        scratch_texture = device.create_texture(
-            TextureDimension::D2,
-            TextureFormat::RGBA32F,
-            width, height, 1, 1
-        );
-        scratch_target = device.create_render_target(width, height);
-        scratch_target->bind_texture(0, *scratch_texture);
-        scratch_target->validate();
+        scratch_texture = device.create_texture({
+            .dim = TextureDimension::D2,
+            .format = TextureFormat::RGBA32F,
+            .width = width,
+            .height = height,
+        });
 
-        scratch_program = create_program("fullscreen");
-        scratch_to_compositing = compositing_program->create_invocation();
-        scratch_to_compositing->bind_render_target(*compositing_target);
+        scratch_to_compositing = fullscreen_program->create_invocation();
+        scratch_to_compositing->bind_render_target("color", compositing_texture->surface());
         scratch_to_compositing->bind_sampled_texture(
             "albedo", *scratch_texture, *default_sampler
         );
-        scratch_to_compositing->do_clear_color(false);
-        scratch_to_compositing->do_clear_depth(false);
+        scratch_to_compositing->do_depth_testing(false);
     }
 }
 
@@ -209,12 +205,12 @@ void Renderer2D::pop_clip() {
 }
 
 void Renderer2D::render() {
-    compositing_target->clear(engine::graphics::ClearFlags::Color);
+    quad_drawer->clear(engine::graphics::ClearFlags::Color);
 
     // current clip state, in pixels
     int32_t clip_min_x = 0, clip_min_y = 0;
-    uint32_t clip_width = target.get_width();
-    uint32_t clip_height = target.get_height();
+    uint32_t clip_width = target->get_width();
+    uint32_t clip_height = target->get_height();
 
     // go through all commands
     for(const Command& _cmd : commands) {
@@ -243,12 +239,7 @@ void Renderer2D::render() {
             }
         }
         else if(const CustomPass* cmd = std::get_if<CustomPass>(&_cmd)) {
-            // create and clear view into scratch target
-            auto& scratch_view = scratch_target;
-            scratch_view->clear(engine::graphics::ClearFlags::Color);
-
-            // custom pass renders to scratch view
-            (*cmd)(*compositing_texture, *scratch_view);
+            (*cmd)(*compositing_texture, scratch_texture->surface());
 
             // render scratch back to compositing
             scratch_to_compositing->set_clip_rect(clip_min_x, clip_min_y, clip_width, clip_height);
@@ -258,6 +249,7 @@ void Renderer2D::render() {
     }
 
     // render compositing texture to target
+    compositing_to_target->clear(engine::graphics::ClearFlags::Color);
     compositing_to_target->draw(1);
 
     reset();
@@ -273,7 +265,7 @@ void Renderer2D::reset() {
     while(clip_stack.size() != 0) {
         clip_stack.pop();
     }
-    clip_stack.push(Rect2 {{0, 0}, {target.get_width(), target.get_height()}});
+    clip_stack.push(Rect2 {{0, 0}, {target->get_width(), target->get_height()}});
 }
 
 void Renderer2D::emit_quad(const QuadInstance& quad, const Material& material) {

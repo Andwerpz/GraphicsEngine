@@ -30,8 +30,15 @@ Asset::Asset(Asset&& other) {
     other.asset_id = 0;
 }
 
-constexpr std::string_view engine_prefix = "engine://";
-std::vector<std::byte> load_asset(std::string_view addr) {
+bool Asset::exists(std::string_view addr) {
+    if(addr.starts_with(engine_prefix)) {
+        std::string_view rel = addr.substr(engine_prefix.size());
+        return EmbeddedResource::exists(rel);
+    }
+    return fs::exists(fs::path(addr));
+}
+
+std::vector<std::byte> Asset::load(std::string_view addr) {
     if(addr.starts_with(engine_prefix)) {
         std::string_view rel = addr.substr(engine_prefix.size());
         EmbeddedResource res = EmbeddedResource::load(rel);

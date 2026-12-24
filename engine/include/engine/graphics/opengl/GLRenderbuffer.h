@@ -3,6 +3,7 @@
 #include <glad/glad.h>
 
 #include "../Texture.h"
+#include <engine/util/macro.h>
 
 namespace engine::graphics::opengl {
 
@@ -13,8 +14,8 @@ class GLRenderbuffer {
     using TextureFormat = engine::graphics::TextureFormat;
 
 public:
-    GLRenderbuffer(GLRenderbuffer&&);
     ~GLRenderbuffer();
+    NON_COPYABLE_NON_MOVABLE(GLRenderbuffer);
 
     GLuint get_handle() {
         return handle;
@@ -42,9 +43,6 @@ private:
     );
 
     GLRenderbuffer() = delete;
-    GLRenderbuffer(const GLRenderbuffer&) = delete;
-    GLRenderbuffer& operator=(const GLRenderbuffer&) = delete;
-    GLRenderbuffer& operator=(GLRenderbuffer&&) = delete;
 
     // the device that created this framebuffer
     GLGraphicsDevice& device;

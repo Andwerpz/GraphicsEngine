@@ -5,14 +5,6 @@
 
 namespace engine::graphics::opengl {
 
-GLVertexArray::GLVertexArray(GLVertexArray&& other) :
-    device(other.device),
-    context(other.context),
-    handle(other.handle) 
-{
-    other.handle = 0;
-}
-
 GLVertexArray::~GLVertexArray() {
     if(handle != 0) {
         device.gl_delete_vertex_array(*this);
@@ -65,6 +57,7 @@ void GLVertexArray::gl_bind_vertex_attribute(
 ) {
     GLuint nr_components;
     GLenum input_type;
+    bool integer_attrib = false;
     switch(format) {
         case VertexFormat::Float32x1:
             nr_components = 1;
@@ -82,6 +75,26 @@ void GLVertexArray::gl_bind_vertex_attribute(
             nr_components = 4;
             input_type = GL_FLOAT;
             break;
+        case VertexFormat::Int32x1:
+            nr_components = 1;
+            input_type = GL_INT;
+            integer_attrib = true;
+            break;
+        case VertexFormat::Int32x2:
+            nr_components = 2;
+            input_type = GL_INT;
+            integer_attrib = true;
+            break;
+        case VertexFormat::Int32x3:
+            nr_components = 3;
+            input_type = GL_INT;
+            integer_attrib = true;
+            break;
+        case VertexFormat::Int32x4:
+            nr_components = 4;
+            input_type = GL_INT;
+            integer_attrib = true;
+            break;
         default:
             assert(false);
     }
@@ -89,14 +102,25 @@ void GLVertexArray::gl_bind_vertex_attribute(
     device.gl_set_context(context);
 
     // create new vertex attribute format
-    glVertexArrayAttribFormat(
-        handle,
-        attrib_slot,        // attribute location
-        nr_components,      // number of components
-        input_type,         // input type
-        GL_FALSE,           // normalized
-        relative_offset     // byte offset into buffer of the first element
-    );
+    if(integer_attrib) {
+        glVertexArrayAttribIFormat(
+            handle,
+            attrib_slot,
+            nr_components,
+            input_type,
+            relative_offset
+        );
+    }
+    else {
+        glVertexArrayAttribFormat(
+            handle,
+            attrib_slot,        // attribute location
+            nr_components,      // number of components
+            input_type,         // input type
+            GL_FALSE,           // normalized
+            relative_offset     // byte offset into buffer of the first element
+        );
+    }
 
     // link buffer to attribute format
     glVertexArrayAttribBinding(
@@ -115,8 +139,7 @@ void GLVertexArray::gl_bind_vertex_attribute(
 void GLVertexArray::gl_bind_index_buffer(
     const GLBuffer& buffer,
     IndexFormat format
-) { 
-    assert(!index_format.has_value());
+) {
     device.gl_set_context(context);
     glVertexArrayElementBuffer(
         handle, 

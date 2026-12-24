@@ -29,7 +29,7 @@ class UIContext : public engine::util::SignalHandler {
 public:
     UIContext(
         engine::graphics::GraphicsDevice& device,
-        engine::graphics::RenderTarget& target
+        const engine::graphics::Surface& target
     );
     ~UIContext();
 
