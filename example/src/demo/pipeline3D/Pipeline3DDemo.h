@@ -5,8 +5,7 @@
 #include <engine/asset/Model.h>
 
 #include <util/Camera.h>
-#include <util/RenderPass.h>
-#include <util/RenderSurface.h>
+#include <util/Pipeline.h>
 
 #include "utils.h"
 using namespace engine;

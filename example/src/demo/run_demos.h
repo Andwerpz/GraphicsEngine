@@ -1,5 +1,6 @@
 #pragma once
 #include "pipeline3D/Pipeline3DDemo.h"
+#include "radar/RadarDemo.h"
 
 inline void run_demos() {
     engine::graphics::opengl::GLGraphicsDevice gl_device;
@@ -34,7 +35,7 @@ inline void run_demos() {
         "Demo",
         glm::vec2(10, 10), glm::vec2(800, 600)
     );
-    auto& demo = ui_window.emplace_child<Pipeline3DDemo>(
+    auto& demo = ui_window.emplace_child<RadarDemo>(
         ui_context, device
     );
     demo.set_anchor(glm::vec2(0), glm::vec2(1));
