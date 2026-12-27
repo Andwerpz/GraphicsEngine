@@ -565,6 +565,19 @@ void RenderingProgramInvocation::bind_depth_target(
     dirty_depth_target = true;
 }
 
+void RenderingProgramInvocation::bind_render_target(
+    std::string_view name,
+    Texture& texture
+) {
+    bind_render_target(name, texture.surface());
+}
+
+void RenderingProgramInvocation::bind_depth_target(
+    Texture& texture
+) {
+    bind_depth_target(texture.surface());
+}
+
 void RenderingProgramInvocation::clear(ClearFlags flags) {
     validate_outputs();
 

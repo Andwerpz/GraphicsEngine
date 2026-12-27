@@ -35,9 +35,12 @@ void TextureDesc::check() const {
 Texture::Texture(TextureDesc desc) : desc(desc) {
     this->desc.check();
     texture_id = next_texture_id.fetch_add(1, std::memory_order_relaxed);
+    alive = std::make_shared<bool>(true);
 }
 
-Texture::~Texture() = default;
+Texture::~Texture() {
+    (*alive) = false;
+}
 
 TextureSurface::TextureSurface(
     Texture& texture,
@@ -50,7 +53,7 @@ TextureSurface::TextureSurface(
     layer(layer),
     slice(slice)
 {
-    // do nothing
+    alive = texture.alive;
 }
 
 Texture& TextureSurface::get_texture() const {

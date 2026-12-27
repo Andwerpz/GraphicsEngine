@@ -37,7 +37,6 @@ public:
         graphics::GraphicsDevice& device
     ) : ui::UINode(context),
         device(device),
-        viewport(emplace_child<ui::Viewport>(context)),
         // model(asset::Model::load("res/demo/pipeline3D/xilonen.fbx"))
         model(asset::Model::load("res/demo/pipeline3D/shadow_test.fbx"))
     {
@@ -200,8 +199,8 @@ public:
 
             geometry_program = create_program("geometry");
             geometry_invocation = geometry_program->create_invocation();
-            geometry_invocation->bind_render_target("color", geometry_albedo->surface());
-            geometry_invocation->bind_depth_target(geometry_depth->surface());
+            geometry_invocation->bind_render_target("color", *geometry_albedo);
+            geometry_invocation->bind_depth_target(*geometry_depth);
             geometry_invocation->bind_vertex_attribute(
                 "pos",
                 *model_position_buffer,
@@ -247,8 +246,8 @@ public:
 
             debug_program = create_program("debug", graphics::PrimitiveTopology::LineList);
             debug_invocation = debug_program->create_invocation();
-            debug_invocation->bind_render_target("color", geometry_albedo->surface());
-            debug_invocation->bind_depth_target(geometry_depth->surface());
+            debug_invocation->bind_render_target("color", *geometry_albedo);
+            debug_invocation->bind_depth_target(*geometry_depth);
             debug_invocation->bind_vertex_attribute(
                 "pos",
                 *debug_line_buffer,
@@ -264,10 +263,6 @@ public:
                 graphics::VertexFormat::Float32x3
             );
         }
-
-        // viewport
-        viewport.set_texture(*geometry_albedo);
-        viewport.set_anchor(glm::vec2(0), glm::vec2(1));
 
         // inspector
         {
@@ -289,35 +284,21 @@ public:
 
 private:
     void on_resize() override {
+        glm::vec2 dim = get_dim();
+
         // geometry
-        {
-            glm::vec2 dim = get_dim();
-            geometry_albedo = device.create_texture({
-                .dim = graphics::TextureDimension::D2,
-                .format = graphics::TextureFormat::RGBA32F,
-                .width = static_cast<uint32_t>(dim.x),
-                .height = static_cast<uint32_t>(dim.y),
-            });
-            geometry_depth = device.create_texture({
-                .dim = graphics::TextureDimension::D2,
-                .format = graphics::TextureFormat::Depth32F,
-                .width = static_cast<uint32_t>(dim.x),
-                .height = static_cast<uint32_t>(dim.y),
-            });
-
-            geometry_invocation->bind_render_target("color", geometry_albedo->surface());
-            geometry_invocation->bind_depth_target(geometry_depth->surface());
-        }
-
-        // shadow
-        // TODO
-
-        // debug
-        debug_invocation->bind_render_target("color", geometry_albedo->surface());
-        debug_invocation->bind_depth_target(geometry_depth->surface());
-
-        // viewport
-        viewport.set_texture(*geometry_albedo);
+        geometry_albedo = device.create_texture({
+            .dim = graphics::TextureDimension::D2,
+            .format = graphics::TextureFormat::RGBA32F,
+            .width = static_cast<uint32_t>(dim.x),
+            .height = static_cast<uint32_t>(dim.y),
+        });
+        geometry_depth = device.create_texture({
+            .dim = graphics::TextureDimension::D2,
+            .format = graphics::TextureFormat::Depth32F,
+            .width = static_cast<uint32_t>(dim.x),
+            .height = static_cast<uint32_t>(dim.y),
+        });
     }
 
     bool focusable() const override { return true; }
@@ -566,9 +547,11 @@ private:
         }
 
         // geometry
-        geometry_invocation->clear(graphics::ClearFlags::Color | graphics::ClearFlags::Depth);
         geometry_invocation->set_uniform<glm::mat4>("camera.projection", camera.get_projection());
         geometry_invocation->set_uniform<glm::mat4>("camera.view", camera.get_view());
+        geometry_invocation->bind_render_target("color", *geometry_albedo);
+        geometry_invocation->bind_depth_target(*geometry_depth);
+        geometry_invocation->clear(graphics::ClearFlags::Color | graphics::ClearFlags::Depth);
         render_node(*geometry_invocation, 0);
 
         // debug
@@ -578,11 +561,15 @@ private:
         );
         debug_invocation->set_uniform<glm::mat4>("camera.projection", camera.get_projection());
         debug_invocation->set_uniform<glm::mat4>("camera.view", camera.get_view());
+        debug_invocation->bind_render_target("color", *geometry_albedo);
+        debug_invocation->bind_depth_target(*geometry_depth);
         debug_invocation->draw(debug_lines.size());
+
+        // render to screen
+        renderer.draw_rect({{0, 0}, get_dim()}, *geometry_albedo);
     }
 
     graphics::GraphicsDevice& device;
-    ui::Viewport& viewport;
 
     std::unique_ptr<graphics::Sampler> default_sampler;
     std::unique_ptr<graphics::Texture> default_texture;

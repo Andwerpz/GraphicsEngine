@@ -2,9 +2,19 @@ cmake_minimum_required(VERSION 3.20)
 project(engine LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 include(FetchContent)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# cpptrace
+set(CPPTRACE_DISABLE_CXX_20_MODULES ON)
+FetchContent_Declare(
+    cpptrace
+    GIT_REPOSITORY https://github.com/jeremy-rifkin/cpptrace.git
+    GIT_TAG v1.0.4
+)
+FetchContent_MakeAvailable(cpptrace)
 
 # Assimp
 FetchContent_Declare(
@@ -95,6 +105,7 @@ target_link_libraries(engine
     PUBLIC
         glm::glm
     PRIVATE 
+        cpptrace::cpptrace
         glfw 
         OpenGL::GL
         shaderc_combined

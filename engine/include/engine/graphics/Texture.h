@@ -32,10 +32,7 @@ public:
         return std::unique_ptr<Surface>(new TextureSurface(*this));
     }
     bool is_expired() const override {
-        // TODO make this return true when the underlying texture has been destroyed
-        //   perhaps the underlying texture can keep something like a shared_ptr<bool> 
-        //   and set the bool to false when it destructs
-        return false;
+        return !*alive;
     }
 
     Texture& get_texture() const;
@@ -76,6 +73,9 @@ private:
     // what z-level of a 3D texture are we accessing?
     // if the underlying texture is not 3D, this should always be 0
     uint32_t slice;
+
+    // underlying texture alive flag
+    std::shared_ptr<bool> alive;
 };
 
 // properties of a single texture
@@ -115,7 +115,7 @@ class Texture {
 
 public:
     NON_COPYABLE_NON_MOVABLE(Texture);
-    virtual ~Texture() = 0;
+    virtual ~Texture();
 
     uint64_t get_texture_id() const {
         return texture_id;
@@ -229,6 +229,10 @@ protected:
 
     // properties of this texture
     TextureDesc desc;
+
+    // set to true on construction and false on destruction
+    // given to surfaces so that they can determine whether their backing texture is expired
+    std::shared_ptr<bool> alive;
 };
 
 }

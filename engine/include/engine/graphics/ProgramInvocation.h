@@ -239,12 +239,20 @@ public:
         const Buffer& buffer,
         IndexFormat format
     );
+
     void bind_render_target(
         std::string_view name,
         const Surface& surface
     );
     void bind_depth_target(
         const Surface& surface
+    );
+    void bind_render_target(
+        std::string_view name,
+        Texture& texture
+    );
+    void bind_depth_target(
+        Texture& texture
     );
 
     // modifies the behaviour when executing the program
