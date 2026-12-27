@@ -18,7 +18,6 @@ typedef std::complex<double> IQSample;  // {in-phase, quadrature}
 class ConstellationDiagram : public engine::ui::UINode {
 public:
     ConstellationDiagram(engine::ui::UIContext& context) : engine::ui::UINode(context) {
-        set_should_clip_content(true);
         points.reserve(LIVE_CAP);
     }
 
@@ -82,17 +81,13 @@ private:
         glm::vec2 origin = (dim - glm::vec2(side)) * 0.5f;
         glm::vec2 center = origin + glm::vec2(side * 0.5f);
 
-        renderer.push_clip({origin, glm::vec2(side)});
+        // background rect
         renderer.draw_rect({origin, glm::vec2(side)}, {0.05f, 0.05f, 0.05f, 1.0f});
-        renderer.draw_rect_outline({origin, glm::vec2(side)}, {0.3f, 0.3f, 0.3f, 1.0f}, 0.0f);
 
-        glm::vec4 axis = {0.3f, 0.3f, 0.3f, 1.0f};
-        renderer.draw_line({origin.x, center.y}, {origin.x + side, center.y}, 1.0f, axis);
-        renderer.draw_line({center.x, origin.y}, {center.x, origin.y + side}, 1.0f, axis);
-
+        // points
+        renderer.push_clip({origin, glm::vec2(side)});
         float scale = (side * 0.5f) / RANGE;
         auto now = std::chrono::steady_clock::now();
-        
         for(const Point& point : points) {
             float age = std::chrono::duration<float>(now - point.born).count();
             float alpha = 1.0f - std::clamp(age / LIFETIME_SEC, 0.0f, 1.0f);
@@ -107,6 +102,12 @@ private:
             );
         }
         renderer.pop_clip();
+
+        // outline + axis
+        glm::vec4 axis = {0.3f, 0.3f, 0.3f, 1.0f};
+        renderer.draw_rect_outline({origin, glm::vec2(side)}, axis);
+        renderer.draw_line({origin.x, center.y}, {origin.x + side, center.y}, 1.0f, axis);
+        renderer.draw_line({center.x, origin.y}, {center.x, origin.y + side}, 1.0f, axis);
     }
 
     // golden-angle hue so consecutive PRNs stay apart

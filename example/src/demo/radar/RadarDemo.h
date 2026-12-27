@@ -130,7 +130,7 @@ class RadarDemo : public ui::UINode {
             std::unique_lock lock(mutex);
             const uint64_t end = start + out.size();
             cv.wait(lock, [&]{ return closed || written >= end; });
-            if(written < end || written - start > buf.size()) return false;
+            if(written < end || written - start > buf.size() || closed) return false;
             for(size_t i = 0; i < out.size(); i++) {
                 out[i] = buf[(start + i) % buf.size()];
             }
@@ -273,11 +273,41 @@ class RadarDemo : public ui::UINode {
     struct Subframe {
         // each word is 30 bits
         //   24 data bits and 6 parity bits
+        //   after deframing, only the 24 parity bits remain in MSB order
         uint32_t words[10];
+
+        // bits are indexed as if the parity bits are still there
+        uint32_t get_bits(size_t start, size_t len) {
+            assert(start + len < 300);
+            assert((start % 30) + len <= 24);   // make sure range doesn't go into parity bits
+            uint32_t res = 0;
+            for(size_t i = 0; i < len; i++) {
+                size_t bit_ind = start + i;
+                size_t word_ind = bit_ind / 30;
+                bit_ind %= 30;
+                uint32_t bit = (words[word_ind] >> (23 - bit_ind)) & 1;
+                res |= (bit << (len - 1 - i));
+            }
+            return res;
+        }
     };
 
     struct Ephemeris {
-        // TODO sanat dubey (512) 995-9950
+        uint8_t IODE;   // IODE must match between subframes 2 and 3
+
+        double mean_anomaly;
+        double eccentricity;
+        double semimajor_axis;
+        double raan;
+        double inclination;
+        double perigee;
+
+        double crs;
+        double cuc;
+        double cus;
+        double cic;
+        double cis;
+        double crc;
     };
 
     // tracks a single satellite
@@ -298,6 +328,7 @@ class RadarDemo : public ui::UINode {
         }
 
         ~Channel() {
+            should_stop = true;
             worker.join();
         }
 
@@ -331,6 +362,11 @@ class RadarDemo : public ui::UINode {
 
             std::optional<IQSample> prev_P = std::nullopt;
             while(true) {
+                if(should_stop) {
+                    co_yield std::nullopt;
+                    continue;
+                }
+
                 if(!is_tracking.load(std::memory_order::acquire)) {
                     prev_P = std::nullopt;
                     std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -439,6 +475,10 @@ class RadarDemo : public ui::UINode {
                 int max_ind = -1;
                 int max_val = 0;
 
+                if(should_stop) {
+                    goto reset;
+                }
+
                 // generate bit switching histogram
                 for(int i = 0; i < 200; i++) {
                     std::optional<IQSample> s = *samples;
@@ -537,6 +577,10 @@ class RadarDemo : public ui::UINode {
                     }
                 };
 
+                if(should_stop) {
+                    goto reset;
+                }
+
                 // gather a bunch of bits
                 for(int i = 0; i < DETECT_BIT_CNT; i++) {
                     std::optional<bool> b = *bits;
@@ -628,7 +672,7 @@ class RadarDemo : public ui::UINode {
         void process() {
             auto t = deframe();
             auto it = t.begin();
-            while(true) {
+            while(!should_stop) {
                 std::optional<Subframe> sample = *it;
                 if(index == 0) {
                     if(sample.has_value()) {
@@ -652,6 +696,9 @@ class RadarDemo : public ui::UINode {
     private:
         RadarDemo& demo;
         std::thread worker;
+
+        // if true, all phases should start returning std::nullopt
+        bool should_stop = false;
 
         // what PRN we are tracking
         size_t index;
@@ -731,6 +778,8 @@ public:
     }
 
     ~RadarDemo() {
+        sample_ring.close();
+        should_stop = true;
         sample_worker.join();
         acquire_worker.join();
         for(int i = 0; i < NR_PRNS; i++) {
@@ -743,7 +792,7 @@ private:
     void process_source() {
         std::array<IQSample, 4000> samples;
         size_t ptr = 0;
-        while(true) {
+        while(!should_stop) {
             if(!source->poll(samples[ptr])) continue;
             if(++ ptr == samples.size()) {
                 sample_ring.push(samples);
@@ -764,9 +813,9 @@ private:
             }
         }
 
-        while(true) {
+        while(!should_stop) {
             FFT fft(amt);
-            for(int i = 0; i < NR_PRNS; i++) {
+            for(int i = 0; i < NR_PRNS && !should_stop; i++) {
                 // grab millisecond of signal
                 uint64_t start = (sample_ring.get_written() / amt) * amt;
                 std::vector<IQSample> samples(amt);
@@ -779,7 +828,7 @@ private:
                 size_t max_ind;
                 double max_shift;
                 std::vector<IQSample> adjusted(amt);
-                for(double f = -10000; f <= 10000; f += 500) {
+                for(double f = -10000; f <= 10000 && !should_stop; f += 500) {
                     for(size_t j = 0; j < amt; j++) {
                         double ang = -2.0 * std::numbers::pi * j * f / rate;
                         adjusted[j] = samples[j] * IQSample { std::cos(ang), std::sin(ang) };
@@ -831,6 +880,8 @@ private:
     // periodically tries to correlate samples to all PRNs
     // if it finds a promising PRN, kicks of the corresponding tracking worker
     std::thread acquire_worker;
+
+    bool should_stop = false;
 
     // a channel for each PRN
     std::vector<Channel*> channels;

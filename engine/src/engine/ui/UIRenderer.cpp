@@ -87,58 +87,6 @@ void UIRenderer::draw_image_rect(
     draw_rect(rect, *asset_textures.at(asset_id), color, uv_rect, quarter_turns);
 }
 
-void UIRenderer::draw_line(
-    glm::vec2 start, 
-    glm::vec2 end, 
-    float width, 
-    glm::vec4 color
-) {
-    auto snap_center = [](float v, float w) -> float {
-        return (static_cast<int>(w) % 2 == 1) ? std::floor(v) + 0.5f : std::round(v);
-    };
-    float dx = end.x - start.x;
-    float dy = end.y - start.y;
-    const float eps = 1e-4f;
-
-    glm::mat4 transform(1.0f);
-    if(std::abs(dy) < eps) {                            // horizontal
-        float y = snap_center(start.y, width);
-        float x0 = std::round(std::min(start.x, end.x));
-        float x1 = std::round(std::max(start.x, end.x)) + 1.0;  // include last pixel
-        transform = glm::translate(glm::mat4(1.0f), glm::vec3(x0, y - width / 2.0f, 0.0f));
-        transform = glm::scale(transform, glm::vec3(x1 - x0, width, 1.0f));
-    }
-    else if(std::abs(dx) < eps) {                       // vertical
-        float x = snap_center(start.x, width);
-        float y0 = std::round(std::min(start.y, end.y));
-        float y1 = std::round(std::max(start.y, end.y)) + 1.0;  // include last pixel
-        transform = glm::translate(glm::mat4(1.0f), glm::vec3(x - width / 2.0f, y0, 0.0f));
-        transform = glm::scale(transform, glm::vec3(width, y1 - y0, 1.0f));
-    }
-    else {                                              // diagonal
-        glm::vec2 a{start.x + 0.5f, start.y + 0.5f};
-        glm::vec2 b{end.x + 0.5f,   end.y + 0.5f};
-
-        glm::vec2 d = b - a;
-        float len = glm::length(d);
-        if(len > 1e-6f) {
-            // extend half a pixel past each end
-            glm::vec2 dir = d / len;
-            a -= dir * 0.5f;            
-            b += dir * 0.5f;
-        }
-
-        float length = glm::length(b - a);
-        float angle  = std::atan2(b.y - a.y, b.x - a.x);
-        transform = glm::translate(glm::mat4(1.0f), glm::vec3(a.x, a.y, 0.0f));
-        transform = glm::rotate(transform, angle, glm::vec3(0, 0, 1));
-        transform = glm::translate(transform, glm::vec3(0.0f, -width / 2.0f, 0.0f));
-        transform = glm::scale(transform, glm::vec3(length, width, 1.0f));
-    }
-
-    draw_quad(transform, color);
-}
-
 void UIRenderer::draw_rect_outline(Rect2 rect, glm::vec4 color, float inset) {
     glm::vec2 lo = rect.pos + glm::vec2(inset);
     glm::vec2 hi = rect.max() - glm::vec2(inset);

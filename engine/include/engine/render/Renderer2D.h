@@ -109,6 +109,11 @@ public:
         int quarter_turns = 0
     );
 
+    // draws a line from start to end, both endpoints are included
+    // TODO make diagonal lines of width 1 pixel perfect
+    //   look into bresenham line drawing algorithm
+    void draw_line(glm::vec2 start, glm::vec2 end, float width, glm::vec4 color);
+
     // custom rendering pass
     void draw_custom_pass(CustomPass pass);
 

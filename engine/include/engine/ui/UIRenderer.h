@@ -57,13 +57,6 @@ public:
         int quarter_turns = 0
     );
 
-    // draws a line starting from start and ending at end
-    // the end pixels are included 
-    // horizontal and vertical lines of width 1 are guaranteed to be pixel perfect
-    // TODO make all lines of width 1 pixel perfect
-    //   look into bresenham line drawing algorithm
-    void draw_line(glm::vec2 start, glm::vec2 end, float width, glm::vec4 color);
-
     // draws 4 axis-aligned lines outlining the given rect
     // by default, the outline is drawn one pixel outside the given rect
     // positive inset moves the outline inwards within the given rect

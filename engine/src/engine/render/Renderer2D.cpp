@@ -163,6 +163,45 @@ void Renderer2D::draw_rect(Rect2 rect, const Texture& texture, glm::vec4 color, 
     push_rect(rect, uv, color, Material {&texture}, quarter_turns);
 }
 
+void Renderer2D::draw_line(glm::vec2 start, glm::vec2 end, float width, glm::vec4 color) {
+    float dx = end.x - start.x;
+    float dy = end.y - start.y;
+    const float eps = 1e-4f;
+
+    // treat axis aligned lines as pixel-aligned rects
+    if(std::abs(dy) < eps) {
+        float x0 = std::min(start.x, end.x);
+        float x1 = std::max(start.x, end.x) + 1.0f;
+        draw_rect({{x0, start.y}, {x1 - x0, width}}, color);
+        return;
+    }
+    if(std::abs(dx) < eps) {
+        float y0 = std::min(start.y, end.y);
+        float y1 = std::max(start.y, end.y) + 1.0f;
+        draw_rect({{start.x, y0}, {width, y1 - y0}}, color);
+        return;
+    }
+
+    // treat diagonal lines as arbitrary quads
+    glm::vec2 a{start.x + 0.5f, start.y + 0.5f};
+    glm::vec2 b{end.x + 0.5f, end.y + 0.5f};
+    glm::vec2 d = b - a;
+    float len = glm::length(d);
+    if(len > 1e-6f) {
+        glm::vec2 dir = d / len;
+        a -= dir * 0.5f;
+        b += dir * 0.5f;
+    }
+    float length = glm::length(b - a);
+    float angle = std::atan2(b.y - a.y, b.x - a.x);
+    glm::mat4 transform(1.0f);
+    transform = glm::translate(transform, glm::vec3(a.x, a.y, 0.0f));
+    transform = glm::rotate(transform, angle, glm::vec3(0, 0, 1));
+    transform = glm::translate(transform, glm::vec3(0.0f, -width / 2.0f, 0.0f));
+    transform = glm::scale(transform, glm::vec3(length, width, 1.0f));
+    draw_quad(transform, color);
+}
+
 void Renderer2D::draw_custom_pass(CustomPass pass) {
     commands.push_back(CustomPass {std::move(pass)});
 }
